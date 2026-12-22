@@ -55,7 +55,7 @@ function guard(phone: string) {
 
 const art = (id: string) => {
   const d = DISHES.find(d => d.id === id);
-  return { sticker: d?.sticker ?? null, face: d?.face ?? null, color: d?.color ?? null, ink: d?.ink ?? null, tilt: d?.tilt ?? 0, say: d?.say ?? '' };
+  return { sticker: d?.sticker ?? null, face: d?.face ?? null, color: d?.color ?? null, ink: d?.ink ?? null, tilt: d?.tilt ?? 0, say: d?.say ?? '', inPost: d?.inPost };
 };
 const shortName = (c: Row) => DISHES.find(d => d.id === c.id)?.short ?? c.dish;
 export const nightView = (n: Row) => ({

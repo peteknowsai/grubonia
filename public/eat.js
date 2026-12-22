@@ -78,7 +78,7 @@ export function pay(S) {
   return html`${head('/plate', 'My plate')}<main class="app"><form class="gap" id="pay" data-form="pay">${oops(S.oops)}<h2>${bike ? 'Where’s dinner going?' : 'Who’s picking up?'}</h2>
 ${!me && html`${field('Your name', 'name', { value: S.form.name, max: 30, auto: 'given-name' })}`}
 ${(bike || !me) && field(bike ? 'Your porch' : 'Your address', 'address', { value: S.form.address ?? me?.address, max: 120, auto: 'street-address', holder: '100 Sample Street' })}
-${!me && html`${field('Phone', 'phone', { type: 'tel', value: S.form.phone, max: 20, auto: 'tel', holder: '970-555-0123', hint: 'Practice run: use a made-up 555-01 number.' })}${field('Password', 'password', { type: 'password', value: S.form.password, max: 200, auto: 'new-password', hint: 'Eight letters or more, to follow your dinner.' })}`}
+${!me && html`${field('Phone', 'phone', { type: 'tel', value: S.form.phone, max: 20, auto: 'tel', holder: '970-555-0123', hint: 'Practice run: use a made-up 555‑01 number.' })}${field('Password', 'password', { type: 'password', value: S.form.password, max: 200, auto: 'new-password', hint: 'Eight letters or more, to follow your dinner.' })}`}
 <fieldset style="border:0;padding:0;margin-inline:0"><legend>Pretend card</legend>${usable.map(([k, v]) => html`<label class="check"><input type="radio" name="card" value="${k}" ${k === picked && html`checked`}>${v}</label>`)}</fieldset>
 ${!me && html`<a class="link" href="/sign-in?to=/pay">I’ve ordered before</a>`}</form></main>${dock(html`<button class="btn" form="pay" ${S.busy && html`disabled`}>${S.busy ? 'Paying…' : `Pay ${usd(cartTotal(S))}`}</button>`)}`;
 }
@@ -108,7 +108,7 @@ export function track(S) {
   const { orders, night: n, options, current } = S.data;
   if (!orders.length) return html`${head()}<main class="app gap">${st('bike', { r: -3, css: 'height:210px;margin:auto' })}<h2>Nothing on the way yet.</h2></main>${dock(html`<a class="btn" href="/plate">Fill my plate</a>`)}`;
   const back = orders.flatMap(o => o.back), gone = back.reduce((a, r) => a + r.amount, 0);
-  if (!orders.some(o => o.lines.length)) return html`${head()}<main class="app gap">${st('coin-purse', { r: -5, css: 'height:230px;margin:auto' })}<h2>Your money’s back.</h2><p>${usd(gone)} ${back.every(r => r.done) ? 'refunded' : 'is on its way back to you'}. See you in ${n.nextMonth}?</p>${dock(html`<a class="btn" href="/">See the dishes</a>`)}</main>`;
+  if (!orders.some(o => o.lines.length)) return html`${head()}<main class="app gap">${st('coin-purse', { r: -5, css: 'height:230px;margin:auto' })}<h2>Your money’s back.</h2><p>${usd(gone)} ${back.every(r => r.done) ? 'refunded' : 'is on its way back to you'}. See you in ${n.moved ? n.month : n.nextMonth}?</p>${dock(html`<a class="btn" href="/">See the dishes</a>`)}</main>`;
   const live = orders.filter(o => o.lines.length);
   return html`${head()}<main class="app gap">${oops(S.oops)}${live.map((o, i) => {
     const [title, sub, s] = plateStatus(o, n), bike = o.way === 'bike';

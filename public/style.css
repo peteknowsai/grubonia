@@ -55,7 +55,7 @@ input,textarea{caret-color:var(--brick);accent-color:var(--brick)}
 :disabled{cursor:not-allowed}.btn:disabled{opacity:.55}.step button:disabled{opacity:.4}
 .link{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px;text-decoration:underline;width:auto}
 .tick{color:var(--go);font-weight:800;flex:none;font-style:normal}
-.next{flex:none;font-size:14px;background:var(--sun);color:var(--deep);border-radius:20px;padding:5px 12px}
+.item>.next{flex:none}.next{font-size:14px;background:var(--sun);color:var(--deep);border-radius:20px;padding:5px 12px}
 .nextstep{margin-top:18px;border:2px solid currentColor;border-radius:6px;padding:10px 26px}
 .oops{background:var(--sun);color:var(--deep);padding:14px 18px;border-radius:6px;--focus:var(--deep)}
 .field textarea{display:block;width:100%;margin-top:6px;font:600 17px/1.4 "Hanken Grotesk",sans-serif;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:6px;padding:14px;min-height:110px;resize:vertical}
@@ -70,7 +70,8 @@ legend{padding:0}
 .post{background:var(--card);border-radius:6px;padding:16px 18px}.post p{margin:6px 0 4px;font-weight:400}
 .temp{display:flex;gap:10px;align-items:end;margin-top:4px}.temp label{flex:1}.temp input{background:var(--cream);color:var(--deep);border-color:var(--deep)}
 .list .item{cursor:pointer}.list input{width:24px;height:24px;flex:none;margin:0}.list b{white-space:nowrap}
-.sheet{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;margin:auto;padding:12px 18px 140px}.sheet .label{break-inside:avoid;font-size:12px}
+.sheet{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;margin:auto;padding:12px 18px 140px}.label{overflow-wrap:anywhere}.sheet .label{break-inside:avoid;font-size:12px}
+.row b,.row .tot{flex:none}.link:disabled{color:var(--soft);text-decoration:none}
 .desk{max-width:1080px;margin:auto;padding:6px 18px 80px}.desk table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.desk :is(td,th){text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}.desk :is(td,th):first-child{text-align:left}.desk .scroll{overflow-x:auto}
 .desk .people{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.desk .people button{border:2px solid var(--edge);border-radius:6px;padding:10px;text-align:start}.desk .people small{display:block;font-weight:400}
 .desk .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:28px}
@@ -78,5 +79,6 @@ legend{padding:0}
 .num,.tot,.row b,.step b{font-variant-numeric:tabular-nums}
 .quiet{padding:24px 0}
 @media print{.head,.dock,.noprint{display:none!important}body{background:#fff}.sheet{padding:0;max-width:none}}
+@media screen and (max-width:760px){.sheet{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.grid>*,.dish.big{grid-column:auto}.mast,.how{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.dish .art{height:250px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

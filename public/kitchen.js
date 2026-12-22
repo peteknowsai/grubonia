@@ -12,9 +12,9 @@ ${stepper('startMin', 'Cook if you sell', S.startMin, { high: MENU.minHigh })}
 <a href="/see/papers" class="link">See ${DISHES[0].cook}’s kitchen</a></form></main>${dock(html`<button class="btn" form="start">Start with my dish</button>`)}`;
 }
 export function cooksYou(S) {
-  return html`${head('/cooks', 'My dish')}<main class="app"><form class="gap" id="you" data-form="you">${oops(S.oops)}<h2>Where do you cook, ${S.form.name || 'chef'}?</h2>
+  return html`${head('/cooks', 'My dish')}<main class="app"><form class="gap" id="you" data-form="you">${oops(S.oops)}<h2>Where do you cook, ${(S.form.name || 'chef').trim().split(/\s+/)[0]}?</h2>
 ${field('Your kitchen’s address', 'address', { value: S.form.address, max: 120, auto: 'street-address', holder: '14 Sample Lane', hint: 'Only your rider and people picking up see it.' })}
-${field('Phone', 'phone', { type: 'tel', value: S.form.phone, max: 20, auto: 'tel', holder: '970-555-0123', hint: 'It goes on your label. Practice run: use a made-up 555-01 number.' })}
+${field('Phone', 'phone', { type: 'tel', value: S.form.phone, max: 20, auto: 'tel', holder: '970-555-0123', hint: 'It goes on your label. Practice run: use a made-up 555‑01 number.' })}
 ${field('Password', 'password', { type: 'password', value: S.form.password, max: 200, auto: 'new-password', hint: 'Eight letters or more.' })}
 <a class="link" href="/sign-in?to=/cooks">I have an account</a></form></main>${dock(html`<button class="btn" form="you" ${S.busy && html`disabled`}>Next, my papers</button>`)}`;
 }
@@ -33,7 +33,7 @@ function papers(S, k, tour) {
   const { cook: c, missing, menu: m } = k, has = x => !missing.includes(x), live = m && !m.over && m.status !== 'off';
   const waiting = missing.length === 1 && missing[0] === 'number' && c.applied, nextUp = missing[0];
   const paper = (id, sticker, title, body, state) => {
-    const ok = has(id), row = html`${st(sticker)}<span>${title}${state && html`<br><span class="soft small">${state}</span>`}</span>${ok ? html`<i class="tick" aria-label="Done">✓</i>` : id === nextUp && html`<span class="next">Next</span>`}`;
+    const ok = has(id), row = html`${st(sticker)}<span>${title}${state && html`<br><span class="soft small">${state}</span>`}</span>${ok ? html`<i class="tick" aria-label="Done">✓</i>` : body && id === nextUp && html`<span class="next">Next</span>`}`;
     return tour || !body ? html`<div class="item">${row}</div>` : html`<details class="paper" data-paper="${id}" ${(S.open ?? nextUp) === id && html`open`}><summary class="item">${row}</summary>${body}</details>`;
   };
   const save = html`<button class="btn" ${S.busy && html`disabled`}>Save</button>`, out = (to, words) => html`<a class="link" href="${to}" target="_blank" rel="noreferrer">${words}</a>`;
@@ -44,7 +44,7 @@ ${paper('dish', pic(c), c.dish, live ? null : html`<form class="gap" data-form="
 ${paper('class', 'thermometer', 'Food safety class', html`<form class="gap" data-form="class"><p class="small">Pick one that covers time and temperature. You’ll need the certificate to register.</p>${out(k.links.training, 'See Colorado’s list')}
 ${field('Day you finished', 'day', { type: 'date', value: c.class_on })}<label class="check"><input type="checkbox" name="covers" required ${!!c.class_on && html`checked`}>It covered time and temperature</label>${save}</form>`)}
 ${paper('number', 'certificate', 'Colorado registration', html`<form class="gap" data-form="number"><p class="small">You sign up on Colorado’s own page, once a year. We couldn’t find a published fee.</p>${out(k.links.register, 'Open Colorado’s page')}
-${!c.applied && html`<button type="button" class="btn alt" data-do="applied">I’ve sent it in</button>`}${field('Your number', 'number', { value: c.reg_number, max: 40, holder: 'SAMPLE-0123', hint: 'Practice run: make one up that starts with SAMPLE-.' })}${field('Day you registered', 'day', { type: 'date', value: c.reg_on || k.today })}${save}</form>`, !has('number') && c.applied && 'Sent in. Add your number when it comes.')}
+${!c.applied && html`<button type="button" class="btn alt" data-do="applied">I’ve sent it in</button>`}${field('Your number', 'number', { value: c.reg_number, max: 40, holder: 'SAMPLE-0123', hint: 'Practice run: make one up that starts with SAMPLE-.' })}${field('Day you registered', 'day', { type: 'date', value: c.reg_on || k.today })}${save}</form>`, !has('number') && !!c.applied && 'Sent in. Add your number when it comes.')}
 ${!!c.meat && paper('meat', 'grocery-bag', 'My meat comes from an inspected source', html`<div class="gap in">${out(k.links.meat, 'What Colorado says')}<button class="btn" data-do="meat">Yes, it does</button></div>`)}
 ${paper('bank', 'coin-purse', has('bank') ? 'Bank connected' : 'Connect your bank', has('bank') ? null : html`<div class="gap in"><p class="small">${k.bankIsPretend ? 'A pretend bank for now. No real money moves.' : 'You’ll finish on Stripe’s test page.'}</p><button class="btn" data-do="bank">Connect my bank</button></div>`)}
 ${paper('number', 'flyer', has('number') ? 'Labels, coming with your rider' : 'Labels, once your number’s in', null)}</div>
@@ -52,7 +52,7 @@ ${has('number') && has('dish') && html`${label({ dish: c.dish, made: k.night.dat
     !tour && !missing.length && k.canOpen && html`<button class="btn" data-do="open" ${S.busy && html`disabled`}>Put it on the menu for ${k.opensFor}</button>`];
 }
 
-const fill = (words, k) => words.replace(/\{(\w+)\}/g, (_, w) => ({ dish: k.cook.dish.replace(/^./, c => c.toLowerCase()), price: k.menu.price / 100, day: k.night.day, left: k.menu.cap - k.menu.taken, need: k.menu.min - k.menu.sold })[w] ?? '');
+const fill = (words, k) => words.replace(/\{(\w+)\}/g, (_, w) => ({ dish: k.cook.inPost ?? k.cook.dish, price: k.menu.price / 100, day: k.night.day, left: k.menu.cap - k.menu.taken, need: k.menu.min - k.menu.sold })[w] ?? '');
 export const posts = k => k.menu ? COPY.posts[k.menu.status === 'on' ? (k.menu.cap <= k.menu.taken ? 'full' : 'on') : 'selling'].map(([to, words]) => { const s = fill(words, k); return [to, s.replace(/(^|[.!?] )([a-z])/g, (_, a, b) => a + b.toUpperCase())]; }) : [];
 const who = o => html`${o.name}${o.style === 'vegan' && ', vegan'}`;
 
@@ -72,7 +72,7 @@ ${off && k.canOpen && !k.missing.length && html`<button class="btn alt" data-do=
     !closed && html`<button class="btn" data-do="copy" data-i="0" data-share="1">${S.copied === 'share' ? 'Copied, ready to paste' : 'Share my menu'}</button>`];
 }
 
-const spent = (S, k) => html`<form class="temp" data-form="spent"><label class="field">What groceries cost<input name="dollars" inputmode="decimal" maxlength="8" required value="${k.money?.spent == null ? '' : k.money.spent / 100}" style="background:var(--card);color:inherit;border-color:var(--edge)"></label><button class="btn alt" style="width:auto">Save</button></form>`;
+const spent = (S, k) => html`<form class="temp" data-form="spent" style="margin-top:20px"><label class="field">What groceries cost<input name="dollars" inputmode="decimal" maxlength="8" required value="${k.money?.spent == null ? '' : k.money.spent / 100}" style="background:var(--card);color:inherit;border-color:var(--edge)"></label><button class="btn alt" style="width:auto">Save</button></form>`;
 
 function cook(S, k, tour) {
   const { menu: m, night: n } = k;
@@ -81,7 +81,7 @@ function cook(S, k, tour) {
   if (!n.closed) return [html`${st('grocery-bag', { r: 3, css: 'height:210px;margin:auto' })}<h2>Your list is ready Friday night.</h2><p>Then you’ll know how many plates to shop for.</p>${plan(0)}`];
   if (m.over) return [html`${st('pot', { r: -3, css: 'height:210px;margin:auto' })}<h2>That’s a wrap.</h2><p>${m.sold} plates, ${n.day}.</p>`, html`<a class="btn" href="/kitchen/earned">See what I earned</a>`];
   const list = html`<div class="list">${m.list.map((x, i) => html`<label class="item"><input type="checkbox" data-do="shop" data-i="${i}" ${x.got && html`checked`}><span>${x.item}</span><b>${x.amount}</b></label>`)}</div>`;
-  if (!m.tonight) return [html`${st('grocery-bag', { r: 3, css: 'height:190px;margin:auto' })}<h2>Shop for ${m.sold} plates.</h2>${list}${spent(S, k)}`];
+  if (!m.tonight) return [html`${st('grocery-bag', { r: 3, css: 'height:190px;margin:12px auto 0' })}<h2>Shop for ${m.sold} plates.</h2>${list}${spent(S, k)}`];
   const at = m.steps, last = m.plan.length - 1, p = m.plan[Math.min(at, last)], hold = at === last - 1, waiting = m.orders.filter(o => !o.packed), out = m.orders.filter(o => !o.gone);
   const record = m.temps.length > 0 && html`<div><h3>Temperatures</h3>${m.temps.map(t => html`<div class="item"><b>${time(t.at)}</b><span>${m.plan[t.step].what}</span><b>${t.f}°F</b></div>`)}</div>`;
   if (at < last) return [html`<div class="tile gap" style="--t:${COLORS.cook}">${st(hold ? 'thermometer' : 'pot', { r: -3, css: 'height:150px' })}<p>${hour(p.time)}</p><h2>${p.what}</h2><p>${p.note}</p><form data-form="step" class="gap">${p.temp && html`<div class="temp"><label class="field">Temperature, °F<input name="f" inputmode="decimal" maxlength="5" required></label></div>`}<button class="btn" ${S.busy && html`disabled`}>Done</button></form></div>${plan(at + 1)}${record}
@@ -94,9 +94,9 @@ ${m.list.length > 0 && html`<details class="paper"><summary class="item"><span c
 
 function earned(S, k, tour) {
   const b = k.money;
-  if (!b) return [html`${st('coin-purse', { r: -5, css: 'height:230px;margin:auto' })}<h2>Nothing yet.</h2>`];
+  if (!b) return [html`${st('coin-purse', { r: -5, css: 'height:210px;margin:12px auto 0' })}<h2>Nothing yet.</h2>`];
   const row = (words, n) => html`<div class="row"><span>${words}</span><span class="num">${n}</span></div>`;
-  return [html`${st('coin-purse', { r: -5, css: 'height:230px;margin:auto' })}<h2>${b.final ? 'You kept' : 'So far,'} ${about(b.kept)}.</h2><p class="soft">${b.day}</p><div class="box gap" style="--gap:8px">${row(`${b.plates} plates`, usd(b.got - b.back))}${row('Card fees', usd(-b.fees))}${row('Groceries', b.spent == null ? 'Add below' : usd(-b.spent))}${b.back > 0 && html`<p class="small soft">${usd(b.back)} went back to neighbors. The card company keeps its fee on those.</p>`}</div>
+  return [html`${st('coin-purse', { r: -5, css: 'height:210px;margin:12px auto 0' })}<h2>${b.final && b.spent != null ? 'You kept' : 'So far,'} ${about(b.kept)}.</h2><p class="soft">${b.day}</p><div class="box gap" style="--gap:8px">${row(`${b.plates} plates`, usd(b.got - b.back))}${row('Card fees', usd(-b.fees))}${row('Groceries', b.spent == null ? 'Add below' : usd(-b.spent))}${b.back > 0 && html`<p class="small soft">${usd(b.back)} went back to neighbors. The card company keeps its fee on those.</p>`}</div>
 ${!tour && b.final && spent(S, k)}<p class="small soft">A first payout can take 7 to 14 days to reach your bank.</p>`,
     k.canOpen && !k.missing.length && html`<button class="btn" data-do="open">Cook again ${k.opensFor}</button>`];
 }

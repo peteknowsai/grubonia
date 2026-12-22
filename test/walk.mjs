@@ -76,7 +76,7 @@ const WALKS = {
     await p.locator('[data-paper=bank] summary').tap(); await p.getByRole('button', { name: 'Connect my bank' }).tap(); await p.see('Waiting on Colorado.'); await p.snap('25-papers-waiting-390'); assert.equal(await p.locator('[data-do=open]').count(), 0);
     await p.fill('[name=number]', 'SAMPLE-0777'); await p.locator('[data-paper=number]').getByRole('button', { name: 'Save' }).tap(); await p.see('All set to sell.'); await p.snap('26-papers-done-390');
     await p.tap('[data-do=open]'); await p.see('18 short.'); await p.snap('27-sell-new-390');
-    await p.tap('[data-share]'); await p.see('Copied, ready to paste'); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^I’m making peach cobbler on Sunday, June 6\. \$12\./);
+    await p.tap('[data-share]'); await p.see('Copied, ready to paste'); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^I’m making Peach cobbler on Sunday, June 6\. \$12\./);
     await p.goto('/'); await p.see('Peach cobbler'); await p.snap('28-home-new-cook-390');
   },
 
@@ -87,7 +87,7 @@ const WALKS = {
     await p.be('Lupe', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/cook'); await p.see('Your list is ready Friday night.');
     await r.be('Remy'); await r.snap('33-ride-offer-390'); await r.getByRole('button', { name: 'I’ll ride' }).tap(); await r.see('You’re riding.');
     await until(app.desk, '2027-06-05', 9);
-    await p.goto('/kitchen/cook'); await p.see('Shop for 26 plates.'); await p.getByText('Masa').tap(); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.waitForTimeout(300); await p.snap('34-shopping-390');
+    await p.goto('/kitchen/cook'); await p.see('Shop for 26 plates.'); await p.getByText('Masa').tap(); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.waitForFunction(() => document.querySelector('[name=dollars]').defaultValue === '104'); await p.snap('34-shopping-390');
     await r.goto('/ride'); await r.see('Kitchens'); await r.snap('35-ride-saturday-390'); await r.getByText('26 labels').tap(); await r.see('26 boxes'); assert.equal(await r.locator('.sheet .label').count(), 26); await r.snap('36-labels-390');
     await r.pdf({ path: `${out}/labels-lupe.pdf`, format: 'Letter' }).catch(() => {});
     await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Braise the pork'); await p.snap('37-cook-390');

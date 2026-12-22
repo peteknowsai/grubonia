@@ -74,7 +74,7 @@ export const COPY = {
   posts: {
     selling: [
       ['Tell your street', 'I’m making {dish} on {day}. ${price}. Order by Friday night on Grubonia.'],
-      ['Ask a friend', '{need} more plates and I’m cooking {dish} on {day}. Want one? It’s on Grubonia.'],
+      ['Ask a friend', '{need} more and I’m cooking {dish} on {day}. Want one? It’s on Grubonia.'],
     ],
     on: [
       ['Tell your street', 'I’m making {dish} on {day}. ${price}. Order by Friday night on Grubonia.'],
@@ -90,7 +90,7 @@ const HOLD = ['17:15', 'Check the heat', '135°F or hotter'];
 const PACK = ['17:20', 'Pack the boxes', 'Your rider brings the labels. Stick one on each box.'];
 export const DISHES = [
   { id: 'lupe', cook: 'Lupe', full: 'Lupe Archuleta', phone: '970-555-0142', county: 'Delta', address: '14 Sample Lane',
-    dish: 'Green chile pork tamales', short: 'Tamales', price: 15, min: 20, cap: 40, get: 'Three tamales', say: 'Her grandmother’s recipe.',
+    dish: 'Green chile pork tamales', inPost: 'green chile pork tamales', short: 'Tamales', price: 15, min: 20, cap: 40, get: 'Three tamales', say: 'Her grandmother’s recipe.',
     ing: 'Pork, masa (corn, water, lime), roasted green chile, lard, garlic, cumin, salt', has: '', meat: 1,
     sticker: 'dish-tamales', face: 'cook-lupe', color: '#cdd3ff', ink: '#16302b', tilt: -5,
     recipe: [['Pork shoulder', 0.4, 'lb'], ['Masa', 0.4, 'lb'], ['Roasted green chile', 0.15, 'lb'], ['Lard', 0.08, 'lb'], ['Corn husks', 4, ''], ['Garlic', 0.5, 'cloves'], ['Cumin and salt', 0, ''], ['Boxes', 1, '']],
@@ -109,13 +109,13 @@ export const DISHES = [
     recipe: [['Coconut milk', 0.5, 'cans'], ['Red peppers', 0.5, ''], ['Green beans', 0.1, 'lb'], ['Thai eggplant', 0.15, 'lb'], ['Bamboo shoots', 0.25, 'cans'], ['Jasmine rice', 0.2, 'lb'], ['Thai basil', 0.1, 'bunches'], ['Lemongrass, ginger, garlic, chile', 0, ''], ['Fish sauce, and soy sauce for the vegan pot', 0, ''], ['Boxes', 1, '']],
     plan: [['14:30', 'Pound the paste', 'Gloves on for the chiles'], ['15:30', 'Simmer both pots', 'Fish sauce in one, soy in the other. Write down the temperature', 'temp'], ['16:30', 'Steam the rice', 'Lid on'], HOLD, PACK] },
   { id: 'marisol', cook: 'Marisol', full: 'Marisol Rivas', phone: '970-555-0145', county: 'Delta', address: '8 Sample Lane',
-    dish: 'Bean and cheese pupusas', short: 'Pupusas', price: 14, min: 20, cap: 30, get: 'Three pupusas, slaw and salsa', say: 'Every Sunday, for thirty years.',
+    dish: 'Bean and cheese pupusas', inPost: 'bean and cheese pupusas', short: 'Pupusas', price: 14, min: 20, cap: 30, get: 'Three pupusas, slaw and salsa', say: 'Every Sunday, for thirty years.',
     ing: 'Masa (corn, water, lime), cheese (milk, salt, enzymes), red beans, cabbage, carrot, tomato, vinegar, oregano, salt', has: 'Contains milk',
     sticker: 'dish-pupusas', face: 'cook-marisol', color: '#b2371f', ink: '#fff6e0', tilt: 5,
     recipe: [['Masa', 0.4, 'lb'], ['Cheese', 0.2, 'lb'], ['Red beans', 0.15, 'lb'], ['Cabbage', 0.1, 'heads'], ['Carrots', 0.25, ''], ['Tomatoes', 0.5, ''], ['Vinegar, oregano, salt', 0, ''], ['Boxes', 1, '']],
     plan: [['14:00', 'Cook the beans', 'Write down the temperature', 'temp'], ['15:15', 'Slaw and salsa', 'Keep them cold'], ['16:00', 'Fill and griddle', '{3} pupusas, gloves on'], HOLD, PACK] },
   { id: 'ben', cook: 'Ben', full: 'Ben Okada', phone: '970-555-0146', county: 'Delta', address: '52 Sample Lane',
-    dish: 'Mushroom ramen', short: 'Ramen', price: 17, min: 20, cap: 30, get: 'One deep bowl', say: 'Broth on by sunrise.',
+    dish: 'Mushroom ramen', inPost: 'mushroom ramen', short: 'Ramen', price: 17, min: 20, cap: 30, get: 'One deep bowl', say: 'Broth on by sunrise.',
     ing: 'Noodles (wheat, water, salt), mushrooms, soy sauce (soy, wheat), scallion, sesame oil, ginger, garlic', has: 'Contains wheat, soy and sesame',
     sticker: 'dish-ramen', face: 'cook-ben', color: '#f6c445', ink: '#16302b', tilt: -4,
     recipe: [['Noodles', 0.35, 'lb'], ['Mushrooms', 0.35, 'lb'], ['Scallions', 0.25, 'bunches'], ['Soy sauce', 2, 'tbsp'], ['Sesame oil', 1, 'tsp'], ['Ginger and garlic', 0, ''], ['Bowls with lids', 1, '']],

@@ -49,14 +49,21 @@ const view = () => {
   }
 };
 
-let shown = '';
+let shown = '', shownAt = '', sent = '';
+/** Everything typed on this screen, and a way to put it back after a redraw. A form that was just saved starts fresh. */
+function typed() {
+  if (shownAt !== location.pathname) return () => {};
+  const all = [...document.querySelectorAll('#view form')].filter(f => f.dataset.form !== sent).flatMap(f => [...f.elements].filter(e => e.name).map(e => [`[data-form="${f.dataset.form}"] [name="${e.name}"]${e.type === 'radio' ? `[value="${CSS.escape(e.value)}"]` : ''}`, e.value, e.checked, e.defaultValue, e.defaultChecked]));
+  const changed = all.filter(([, value, checked, was, wasChecked]) => value !== was || checked !== wasChecked);
+  return () => { for (const [q, value, checked] of changed) { const e = $(q); if (e) { if (/radio|checkbox/.test(e.type)) e.checked = checked; else e.value = value; } } };
+}
 const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
 /** Draws the screen if it changed, keeping the keyboard where it was. */
 function draw() {
   const next = String(view());
   if (next === shown) return;
-  const had = document.activeElement, key = keyOf(had);
-  $('#view').innerHTML = shown = next;
+  const had = document.activeElement, key = keyOf(had), putBack = typed();
+  $('#view').innerHTML = shown = next; shownAt = location.pathname; putBack();
   if (key && had !== document.activeElement) $(`#view ${key}`)?.focus({ preventScroll: true });
 }
 const say = words => { $('#say').textContent = words; };
@@ -105,22 +112,16 @@ function go(to, swap) {
 }
 addEventListener('popstate', () => { Object.assign(S, { q: 1, oops: '', copied: null, open: null, data: null }); show(); });
 
-/** Everything typed on this screen, and a way to put it back after a redraw. */
-function typed() {
-  const at = location.pathname, all = [...document.querySelectorAll('#view form')].flatMap(f => [...f.elements].filter(e => e.name).map(e => [`[data-form="${f.dataset.form}"] [name="${e.name}"]${e.type === 'radio' ? `[value="${CSS.escape(e.value)}"]` : ''}`, e.value, e.checked]));
-  return () => { if (location.pathname === at) for (const [q, value, checked] of all) { const e = $(q); if (e) { if (/radio|checkbox/.test(e.type)) e.checked = checked; else e.value = value; } } };
-}
 /** Runs one action at a time, shows what went wrong, and refreshes. */
-async function act(job) {
+async function act(job, form = '') {
   if (S.busy) return;
-  let putBack = typed();
-  S.busy = true; S.oops = ''; draw(); putBack();
-  try { await job(); } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; }
+  S.busy = true; S.oops = ''; draw();
+  try { await job(); sent = form; } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; }
   S.busy = false;
-  putBack = typed();
   if (DATA[place().a]) { const words = S.oops; await load(true); S.oops ||= words; }
   trimCart(); draw();
-  if (S.oops) { putBack(); $('.oops')?.scrollIntoView({ block: 'center' }); }
+  sent = '';
+  if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
 }
 
 // ---- Buttons ----
@@ -156,7 +157,7 @@ const DO = {
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
   signOut: () => act(async () => { await ask('sign-out', {}); S.cart = freshCart(); S.form = {}; saveCart(); }),
   again: () => { S.broken = ''; show(); },
-  startMin: d => { const putBack = typed(); S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); putBack(); },
+  startMin: d => { S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
   applied: () => act(() => ask('kitchen/applied', {})),
   meat: () => act(() => ask('kitchen/meat', {})),
   bank: d => d.down !== undefined ? act(() => ask('desk/bank', { down: d.down === '1' })) : act(async () => { const r = await ask('kitchen/bank', {}); if (r.url) location.href = r.url; }),
@@ -198,11 +199,11 @@ const FORMS = {
   dish: f => paper('dish', { ...f, price: Number(f.price), meat: !!f.meat }),
   class: f => paper('class', { day: f.day, covers: !!f.covers }),
   number: f => paper('number', f),
-  spent: f => act(() => ask('kitchen/spent', f)),
-  step: f => act(() => ask('kitchen/step', { step: S.data.menu.steps, f: f.f })),
+  spent: f => act(() => ask('kitchen/spent', f), 'spent'),
+  step: f => act(() => ask('kitchen/step', { step: S.data.menu.steps, f: f.f }), 'step'),
   clock: f => act(() => ask('desk/clock', { date: f.date, hour: +f.hour })),
 };
-const paper = (name, body) => act(async () => { S.open = name; await ask('kitchen/' + name, body); S.open = null; });
+const paper = (name, body) => act(async () => { S.open = name; await ask('kitchen/' + name, body); S.open = null; }, name);
 async function newKitchen() {
   if (!S.form.dish) return go('/cooks');
   await ask('kitchen/dish', { dish: S.form.dish, min: S.startMin });
