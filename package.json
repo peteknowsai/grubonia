@@ -1,0 +1,17 @@
+{
+  "name": "grubonia",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "types": "tsc --noEmit",
+    "test": "node --test --test-concurrency=1 \"test/*.test.mjs\"",
+    "check": "npm run types && npm test"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "wrangler": "^4.176.2"
+  }
+}

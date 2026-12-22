@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Grubonia</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caprasimo&family=Hanken+Grotesk:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f0e6,#15201d);--ink:light-dark(#16302b,#f6f0e0);--soft:light-dark(#566560,#b3beb6);--line:light-dark(#d8d2c2,#35443f);--card:light-dark(#fffdf6,#1f2d29);--go:light-dark(#1d7a4b,#74d29b);--deep:#16302b;--cream:#fff6e0;--sun:#f6c445;--brick:#b2371f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.4 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+img{display:block;max-width:100%}h1,h2,h3,p,ul,ol{margin:0;padding:0;list-style:none}
+h1,h2,h3{font-family:Caprasimo,Georgia,serif;font-weight:400;line-height:1.02;text-wrap:balance}h2{font-size:clamp(32px,6vw,50px)}h3{font-size:25px}
+button,.btn{font:800 17px/1.15 "Hanken Grotesk",system-ui,sans-serif;color:inherit;background:none;border:0;min-height:44px;cursor:pointer;padding:0}
+:is(button,a,input):focus-visible,label:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+.btn{display:block;width:100%;background:var(--brick);color:#fff;border-radius:6px;padding:17px 20px;text-align:center;text-decoration:none;box-shadow:0 4px 0 #7c2110}
+.btn:active{transform:translateY(3px);box-shadow:0 1px 0 #7c2110}.btn.alt{background:var(--card);color:var(--ink);box-shadow:0 4px 0 var(--line)}
+.soft{color:var(--soft)}.small{font-size:14px;font-weight:400}
+.st{filter:drop-shadow(0 5px 4px #0003);transform:rotate(var(--r,0deg));object-fit:contain;transition:transform .2s}
+.wrap{max-width:1180px;margin:auto;padding:0 max(12px,3vw)}.app{max-width:500px;margin:auto;padding:6px 18px 140px}.gap>*+*{margin-top:20px}
+.grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding-block:12px}
+.tile{position:relative;padding:22px;color:var(--ti,var(--deep));background:var(--t);text-align:start;display:block;text-decoration:none;overflow:hidden}
+.mast{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:10px 30px;padding:clamp(24px,5vw,60px)}
+.mast h1{font-size:clamp(66px,14.5vw,152px);line-height:.84;letter-spacing:-.03em;grid-column:1/-1}.mast .tag{font:400 clamp(26px,4.6vw,46px)/1.05 Caprasimo,Georgia,serif}.mast .btn{width:auto;display:inline-block;margin-top:20px;transform:rotate(-2deg);padding-inline:28px}
+.table{position:relative;height:clamp(230px,34vw,400px)}.table img{position:absolute;width:46%;aspect-ratio:1}
+.dish{grid-column:span 2;width:100%;font-weight:600}.dish.big{grid-column:span 3}.dish .art{height:clamp(210px,24vw,290px);position:relative;display:block;margin-bottom:14px}
+.dish .d{position:absolute;inset:0;margin:auto;height:100%;width:82%}.dish .c{position:absolute;right:-10px;bottom:-16px;height:52%;width:36%;--r:6deg}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:12px}.row h3{flex:1}.row b{font-size:22px}
+.bar{position:relative;height:12px;border-radius:9px;background:#0002;margin:14px 0 7px;display:block}.bar i{display:block;height:100%;border-radius:9px;background:currentColor}.bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:currentColor}
+.how{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:30px;align-items:center;padding:clamp(26px,5vw,60px)}
+.phone{width:min(290px,100%);margin:auto;border:10px solid #0e1d1a;border-radius:42px;background:var(--bg);color:var(--ink);overflow:hidden;box-shadow:0 18px 40px #0004;display:block;text-align:center;font-weight:600}
+.phone>span{display:grid;align-content:center;justify-items:center;height:470px;padding:22px;gap:16px}.phone strong{font:400 27px/1.05 Caprasimo,Georgia,serif}
+.dots{display:flex;gap:4px;margin-top:22px}.dots button{width:36px;display:grid;place-items:center}.dots i{width:13px;height:13px;border-radius:50%;border:2px solid currentColor}.dots [aria-current] i{background:currentColor}
+.join{grid-column:1/-1;padding:clamp(26px,5vw,60px)}.four{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:22px 16px;margin:26px 0 34px}.four li{text-align:center;line-height:1.2}.four img{height:112px;width:100%;margin-bottom:12px}
+.join .btn{max-width:360px}.law{grid-column:span 3;padding:clamp(24px,3.6vw,44px)}.law p{margin-top:12px}.law .four{grid-template-columns:repeat(3,minmax(0,1fr));margin:24px 0 8px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}.duo img{height:150px;width:100%}
+footer{padding:20px 0 120px;font-size:14px;font-weight:400;color:var(--soft)}
+.head{display:flex;justify-content:space-between;align-items:center;max-width:500px;margin:auto;padding:8px 18px}.head a{color:inherit;text-decoration:none;font:400 24px Caprasimo,Georgia,serif;min-height:44px;display:flex;align-items:center;gap:10px}
+.dock{position:fixed;inset:auto 0 0;z-index:3;background:var(--bg);border-top:1px solid var(--line);padding:12px 18px 18px}.dock>div{max-width:464px;margin:auto;display:flex;gap:12px;align-items:center}
+.step{display:flex;align-items:center;flex:none}.step button{width:44px;border:2px solid var(--line);border-radius:50%;font-size:22px}.step b{width:36px;text-align:center;font-size:20px}
+.hero{max-width:500px;margin:auto;padding:20px}.hero img{height:min(340px,78vw);width:100%}
+.plate{position:relative;width:min(100%,350px);aspect-ratio:1;margin:auto;border-radius:50%;background:radial-gradient(circle,#fffdf6 0 58%,#e9e1cd 59% 61%,#fffdf6 62% 96%,#d9cfb6 97%);color:var(--deep);box-shadow:0 14px 26px #0002;transition:transform .2s}.plate.over{transform:scale(1.04)}
+.plate img{position:absolute;width:44%;aspect-ratio:1;translate:-50% -50%}.plate p{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font:400 25px/1.1 Caprasimo,Georgia,serif;padding:26%}
+.tray{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.tray div{text-align:center}.tray .drag{touch-action:none;width:100%;cursor:grab}.tray img{width:100%;aspect-ratio:1;pointer-events:none}.tray .add{font-size:14px;border:2px solid var(--line);border-radius:20px;width:100%}
+.ghost{position:fixed;z-index:9;width:120px;height:120px;translate:-50% -50%;pointer-events:none;--r:-6deg}
+.item{display:flex;gap:14px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.item>span{flex:1}.item>img{width:62px;height:62px;flex:none}
+.pick{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:10px}.pick button{border:2px solid var(--line);border-radius:6px;padding:10px 4px}.pick [aria-pressed=true]{background:var(--deep);color:var(--cream);border-color:var(--deep)}
+.box{background:var(--card);padding:18px;border-radius:6px}.tot{font:400 27px Caprasimo,Georgia,serif}
+.alert{background:var(--sun);color:var(--deep);padding:18px;border-radius:6px}.alert .swap{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0}.alert .swap button{font-size:14px}.alert .swap img{width:100%;aspect-ratio:1;margin-bottom:6px}.alert .btn{background:var(--cream);color:var(--deep);box-shadow:0 4px 0 #a87a12}
+.road{position:relative;height:120px;overflow:hidden;background:#bfe3d6;border-radius:6px}.road:after{content:"";position:absolute;inset:auto 0 0;height:26px;background:#7d8a80}.road img{position:absolute;bottom:10px;height:92px;z-index:1;transition:left 2.6s ease-in-out}
+.steps{display:flex;gap:5px;margin-top:9px}.steps i{flex:1;height:8px;border-radius:9px;background:var(--line)}.steps .on{background:var(--go)}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid var(--line)}.tabs a{color:var(--soft);text-decoration:none;padding:12px 0;text-align:center}.tabs [aria-current]{color:var(--ink);box-shadow:inset 0 -4px var(--brick)}
+.label{background:#fff;color:#000;border:3px solid #000;padding:16px;font:400 14px/1.4 "Hanken Grotesk",sans-serif}.label>*+*{margin-top:8px}.label h3{font:800 20px "Hanken Grotesk",sans-serif}.label b{font-weight:800}
+.field{display:block}.field input{display:block;width:100%;margin-top:6px;font:600 17px "Hanken Grotesk",sans-serif;color:inherit;background:var(--card);border:2px solid var(--line);border-radius:6px;padding:14px}
+.tick{color:var(--go);font-weight:800;flex:none}
+@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.grid>*,.dish.big{grid-column:auto}.mast,.how{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.dish .art{height:250px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><div id="view"></div>
+<script>{
+const DAY='Sunday, June 6',EVERY='First Sunday of every month',MADE='06/06/2027',CLOSE='Friday night',AGAIN='July 4',NEXTMONTH='July';
+const NOTE='This product was produced in a home kitchen that is not subject to state licensure or inspection and that may also process common food allergens such as tree nuts, peanuts, eggs, soy, wheat, milk, sesame, fish, and crustacean shellfish. This product is not intended for resale.';
+const D=[
+{id:'tamales',cook:'Lupe',full:'Lupe Archuleta',name:'Green chile pork tamales',short:'Tamales',price:15,sold:26,min:20,cap:40,get:'Three tamales',say:'Her grandmother’s recipe.',ing:'Pork, masa (corn, water, lime), roasted green chile, lard, garlic, cumin, salt',has:'',t:'#cdd3ff',r:-5},
+{id:'gyros',cook:'Eleni',full:'Eleni Pappas',name:'Colorado lamb gyros',short:'Gyros',price:18,sold:16,min:12,cap:24,get:'Two gyros',say:'Her dad’s way.',ing:'Lamb, pita (wheat, water, yeast, salt), yogurt (milk), tomato, onion, cucumber, garlic, dill, lemon',has:'Contains wheat and milk',t:'#23418c',ti:'#fff6e0',r:4},
+{id:'curry',cook:'Noi',full:'Noi Srisuk',name:'Thai coconut curry',short:'Curry',price:16,sold:19,min:20,cap:30,get:'Curry and rice',say:'Her mom’s, from scratch.',ing:'Coconut milk, red pepper, green beans, Thai eggplant, bamboo shoots, Thai basil, lemongrass, ginger, garlic, chile, fish sauce, rice',has:'Contains fish',vegan:1,t:'#bfe3d6',r:-3},
+{id:'pupusas',cook:'Marisol',full:'Marisol Rivas',name:'Bean and cheese pupusas',short:'Pupusas',price:14,sold:24,min:20,cap:30,get:'Three pupusas, slaw and salsa',say:'Every Sunday, for thirty years.',ing:'Masa (corn, water, lime), cheese (milk, salt, enzymes), red beans, cabbage, carrot, tomato, vinegar, oregano, salt',has:'Contains milk',t:'#b2371f',ti:'#fff6e0',r:5},
+{id:'ramen',cook:'Ben',full:'Ben Okada',name:'Mushroom ramen',short:'Ramen',price:17,sold:9,min:20,cap:30,get:'One deep bowl',say:'Broth on by sunrise.',ing:'Noodles (wheat, water, salt), mushrooms, soy sauce (soy, wheat), scallion, sesame oil, ginger, garlic',has:'Contains wheat, soy and sesame',t:'#f6c445',r:-4}];
+const $=s=>document.querySelector(s),by=id=>D.find(d=>d.id===id),usd=n=>'$'+n,esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+let S={cart:{},vegan:false,way:'bike',slot:'6:00',paid:null,stage:0,q:1,cook:0,how:0,min:20,mine:null},timer;
+const st=(n,a='',c='',r=0)=>`<img class="st ${c}" style="--r:${r}deg" src="s/${n}.webp" alt="${a}" draggable="false">`,face=d=>'cook-'+d.cook.toLowerCase(),dst=d=>'dish-'+d.id;
+const sum=c=>Object.entries(c).reduce((a,[k,n])=>a+by(k).price*n,0),count=()=>Object.values(S.cart).reduce((a,b)=>a+b,0);
+const sold=d=>d.sold+(S.paid?.items[d.id]||0),room=d=>d.cap-sold(d);
+const line=d=>{const s=sold(d);return s>=d.cap?'Sold out':s>=d.min?`${d.cook}’s cooking. ${room(d)} left`:`${d.min-s} more and ${d.cook} cooks`};
+const bar=(s,m,c)=>`<span class="bar"><i style="width:${Math.min(100,s/c*100)}%"></i><u style="left:${m/c*100}%"></u></span>`,dbar=d=>bar(sold(d),d.min,d.cap);
+const head=(to='home',t='Grubonia')=>`<div class="head"><a href="#${to}" aria-label="Back to ${t}"><span aria-hidden="true">←</span>${t}</a></div>`,dock=h=>`<div class="dock"><div>${h}</div></div>`;
+const HOW=[
+['Pick a dish.',()=>`<span style="position:relative;display:block;width:210px;aspect-ratio:1;border-radius:50%;background:#fffdf6;box-shadow:inset 0 0 0 16px #e9e1cd">${st('dish-tamales','','',-8).replace('style="','style="position:absolute;inset:14%;width:72%;height:72%;')}</span>`],
+['Cooks go live at 20 plates.',()=>`${st('cook-noi').replace('style="','style="height:190px;')}<span style="width:100%">${bar(19,20,30)}<span>1 more and Noi cooks</span></span>`],
+['Ben’s short. You choose.',()=>`${st('cook-ben').replace('style="','style="height:170px;')}<span class="alert" style="width:100%">Swap your dish<br>or get your $17 back</span>`],
+['Orders close Friday night.',()=>st('grocery-bag','','',5).replace('style="','style="height:210px;')],
+['Dinner’s Sunday.',()=>st('bike','','',-3).replace('style="','style="height:190px;')]];
+const V={
+home:()=>`<main class="wrap"><div class="grid">
+<header class="tile mast" style="--t:#f6c445"><h1>Grubonia</h1><div><p class="tag">A taste of your town.</p><p style="margin-top:12px">${EVERY}</p><a class="btn" href="#plate">Fill my plate</a></div><div class="table" aria-hidden="true">${[[0,2,-8],[34,-4,5],[60,14,-4],[8,46,6],[46,44,-7]].map((p,i)=>st(dst(D[i]),'','',p[2]).replace('style="',`style="left:${p[0]}%;top:${p[1]}%;`)).join('')}</div></header>
+${S.mine?.dish&&S.mine.name?`<a class="tile dish big" style="--t:#dceaf4;grid-column:1/-1" href="#cooks"><span class="row"><h3>${esc(S.mine.dish)}</h3></span><span>${esc(S.mine.name)}</span>${bar(0,S.min,S.min*1.5)}<span class="small">${S.min} more and ${esc(S.mine.name)} cooks</span></a>`:''}
+${D.map((d,i)=>`<button class="tile dish ${i<2?'big':''}" data-go="dish-${d.id}" style="--t:${d.t};--ti:${d.ti||'#16302b'}"><span class="art">${st(dst(d),d.name,'d',d.r)}${st(face(d),d.cook,'c',6)}</span><span class="row"><h3>${d.name}</h3><b>$${d.price}</b></span><span>${d.full}</span>${dbar(d)}<span class="small">${line(d)}</span></button>`).join('')}
+<section class="tile how" style="--t:#16302b;--ti:#fff6e0"><div><h2>How dinner happens</h2><div class="dots" role="group" aria-label="Steps">${HOW.map((h,i)=>`<button data-how="${i}" aria-label="${h[0]}" ${i==S.how?'aria-current="step"':''}><i></i></button>`).join('')}</div></div><button class="phone" data-how="${(S.how+1)%5}" aria-label="${HOW[S.how][0]} Next step"><span><strong>${HOW[S.how][0]}</strong>${HOW[S.how][1]()}</span></button></section>
+<section class="tile join" style="--t:#cdd3ff"><h2>We’re looking for our first five chefs.</h2><p style="font-size:20px;margin-top:10px">Want to be one? You’d be a charter member.</p>
+<ol class="four">${[['dish-pupusas','Pick your one dish'],['thermometer','Take the food safety class, $50'],['certificate','Register with Colorado'],['pot','Cook one night']].map((x,i)=>`<li>${st(x[0],'','',i%2?4:-4)}${x[1]}</li>`).join('')}</ol><h3>What you get</h3>
+<ul class="four">${[['coin-purse','Sold before you shop'],['flyer','Your own page and posts'],['grocery-bag','A shopping list'],['clock','An hour-by-hour plan']].map((x,i)=>`<li>${st(x[0],'','',i%2?-4:4)}${x[1]}</li>`).join('')}</ul><p style="margin-bottom:24px">Every dollar but the card fee is yours.</p><a class="btn" href="#cooks">Start with my dish</a></section>
+<section class="tile law" style="--t:#bfe3d6"><h2>Thank the Tamale Act.</h2><p>Since January 1, Colorado lets you sell hot dinners from your own kitchen. Three things make it official, and we walk you through each one.</p><ul class="four three">${[['thermometer','Take a food safety course'],['certificate','Register every year'],['flyer','Label every box']].map((x,i)=>`<li>${st(x[0],'','',i%2?4:-4)}${x[1]}</li>`).join('')}</ul><p>You can sell up to $150,000 a year.</p></section>
+<section class="tile law" style="--t:#23418c;--ti:#fff6e0"><h2>Is this legal? Yep.</h2><p>Every cook has taken a food safety course and is registered with Colorado. The state doesn’t inspect home kitchens, so each box tells you what’s in it, who made it and where to look them up.</p><div class="duo">${st('cook-marisol','','',-4)}${st('dish-pupusas','','',5)}</div></section></div>
+<footer>Made in home kitchens. You pay each cook directly. Sample cooks and pretend money.</footer></main>${count()?dock(`<a class="btn" href="#plate">See my plate, ${usd(sum(S.cart))}</a>`):S.paid?dock('<a class="btn" href="#track">Follow my dinner</a>'):''}`,
+dish:id=>{const d=by(id),v=d.vegan&&S.vegan;return head()+`<div style="background:${d.t}"><div class="hero">${st(dst(d),d.name,'',d.r)}</div></div><main class="app gap" style="padding-top:22px"><div><div class="row"><h2>${d.name}</h2><b class="tot">$${d.price}</b></div><p style="margin-top:8px">${d.get}</p></div>
+<div class="item" style="border:0;padding:0">${st(face(d),d.cook)}<span>${d.full}<br><span class="soft">${d.say}</span></span></div>
+${d.vegan?`<div class="pick" role="group" aria-label="Style"><button data-v="0" aria-pressed="${!v}">Classic</button><button data-v="1" aria-pressed="${!!v}">Vegan</button></div>`:''}
+<div>${dbar(d)}${line(d)}</div><div class="small"><b>${v?'Contains soy.':d.has?d.has+'.':'Ingredients.'}</b> ${v?d.ing.replace('fish sauce','soy sauce (soy)'):d.ing}.<p class="soft" style="margin-top:10px">${NOTE}</p></div></main>`+dock(`<div class="step"><button data-q="-1" aria-label="One less">−</button><b>${S.q}</b><button data-q="1" aria-label="One more">+</button></div><button class="btn" data-add="${id}">Add, ${usd(d.price*S.q)}</button>`)},
+plate:()=>{const k=Object.keys(S.cart),u=k.flatMap(i=>Array(S.cart[i]).fill(i)).slice(0,6),P=[[[50,50]],[[32,42],[68,58]],[[34,34],[68,42],[46,70]],[[32,34],[68,34],[34,68],[68,68]],[[30,34],[66,28],[74,62],[44,74],[48,50]],[[28,36],[54,24],[76,44],[68,72],[38,74],[50,50]]][u.length-1];
+return head()+`<main class="app gap"><div class="plate" id="plate">${u.length?u.map((i,n)=>st('dish-'+i,by(i).short,'',[-8,6,-4,9,-6,3][n]).replace('style="',`style="left:${P[n][0]}%;top:${P[n][1]}%;${u.length<2?'width:66%;':''}`)).join(''):'<p>Drag dinner here</p>'}</div>
+<div class="tray">${D.map(d=>`<div><button class="drag" data-drag="${d.id}" aria-label="Add ${d.name}">${st(dst(d),d.name,'',d.r)}</button><button class="add" data-plus="${d.id}">Add</button></div>`).join('')}</div>
+${k.length?`<div>${k.map(i=>{const d=by(i);return`<div class="item">${st(face(d),d.cook)}<span>${d.short}<br><span class="soft">${d.cook}${i=='curry'&&S.vegan?', vegan':''}, ${usd(d.price*S.cart[i])}</span></span><div class="step"><button data-c="${i}" data-n="-1" aria-label="One less">−</button><b>${S.cart[i]}</b><button data-c="${i}" data-n="1" aria-label="One more">+</button></div></div>`}).join('')}</div>
+<div class="pick" role="group" aria-label="How"><button data-way="bike" aria-pressed="${S.way=='bike'}">By bike, free</button><button data-way="pickup" aria-pressed="${S.way=='pickup'}">Pick it up</button></div>
+<div class="pick" role="group" aria-label="When">${['5:30','6:00','6:30'].map(s=>`<button data-slot="${s}" aria-pressed="${S.slot==s}">${s}</button>`).join('')}</div>
+<div class="box row"><span>${DAY}<br><span class="soft small">${k.length>1?`${k.length} payments, one to each cook`:'Paid straight to '+by(k[0]).cook}</span></span><b class="tot">${usd(sum(S.cart))}</b></div>
+<p class="small soft">If a cook falls short, you swap or get your money back. If they all do, dinner moves to ${NEXTMONTH}.</p>`:''}</main>`+(k.length?dock(`<button class="btn" data-pay>Pay ${usd(sum(S.cart))}</button>`):'')},
+track:()=>{const p=S.paid;if(!p)return V.plate();const s=S.stage,k=Object.keys(p.items),bike=p.way=='bike',short=k.filter(i=>sold(by(i))<by(i).min);
+if(!k.length)return head()+`<main class="app gap">${st('coin-purse','','',-5).replace('style="','style="height:230px;margin:auto;')}<h2>Your money’s back.</h2><p>${usd(p.back)} refunded. See you in ${NEXTMONTH}?</p><button class="btn" data-again>See the dishes</button></main>`;
+const T=[['You’re in!',DAY+', '+p.slot],['One week to go.',short.length?'':'Everyone you picked is cooking.'],['Orders are closed.','Your cooks shop tomorrow.'],['They’re cooking.','Sunday, 3:30'],['Packed and hot.','Sunday, 5:40'],bike?['On the bike!','Almost there']:['Ready on the porch.','Come on by'],['Dinner’s here.','Eat it hot']][s];
+return head()+`<main class="app gap"><div aria-live="polite"><h2>${T[0]}</h2><p class="soft" style="margin-top:6px">${T[1]}</p></div>
+${s==1&&short.length?short.map(i=>{const d=by(i);return`<div class="alert" role="alert"><div class="item" style="border:0;padding:0">${st(face(d),d.cook)}<span><h3>${d.cook}’s not cooking this month.</h3></span></div><p style="margin-top:12px">Swap your ${d.short.toLowerCase()}, or get ${usd(d.price*p.items[i])} back.</p><div class="swap">${D.filter(x=>x!==d&&sold(x)>=x.min&&room(x)>=p.items[i]).map(x=>`<button data-swap="${i}" data-to="${x.id}">${st(dst(x),'','',x.r)}${x.short}</button>`).join('')}</div><button class="btn" data-back="${i}">Money back</button><p class="small" style="margin-top:12px">No answer by ${CLOSE}? We’ll refund you.</p></div>`}).join(''):''}
+${s>2&&bike?`<div class="road" aria-hidden="true">${st('bike').replace('style="',`style="left:${[0,0,0,-60,4,46,62][s]}%;`)}</div>`:''}
+${p.msg?`<p>${p.msg}</p>`:''}<div>${k.map(i=>{const d=by(i);return`<div class="item">${st(dst(d),d.short,'',d.r)}<span>${p.items[i]} × ${d.short}, ${d.cook}<span class="steps">${[2,3,4,5,6].map(n=>`<i class="${n<=s?'on':''}"></i>`).join('')}</span></span>${st(face(d),d.cook)}</div>`}).join('')}</div>
+<div class="box row"><span>Paid to ${k.map(i=>by(i).cook).join(', ')}</span><b class="tot">${usd(sum(p.items))}</b></div></main>`+dock(s==6?'<button class="btn" data-again>Order again</button>':`<button class="btn alt" data-skip>${s==1&&short.length?'Don’t answer':'Skip ahead'}</button>`)},
+cooks:()=>head()+`<main class="app gap">${st('pot','','',-3).replace('style="','style="height:210px;margin:auto;')}<h2>What do people always ask you to make?</h2>
+<label class="field">Your dish<input id="mDish" maxlength="40" placeholder="Peach cobbler" value="${esc(S.mine?.dish||'')}"></label><label class="field">Your name<input id="mName" maxlength="30" placeholder="First name" value="${esc(S.mine?.name||'')}"></label>
+<div class="row" style="align-items:center"><span>Cook if you sell</span><div class="step"><button data-m="-2" aria-label="Fewer plates">−</button><b>${S.min}</b><button data-m="2" aria-label="More plates">+</button></div></div>
+<a href="#papers" style="color:inherit;display:inline-block;padding:10px 0">See a cook’s side</a></main>`+dock('<button class="btn" data-mine>Put it on the menu</button>'),
+papers:()=>kit('papers',`<h2>All set to sell.</h2><div>${[['thermometer','Food safety class'],['certificate','Colorado registration'],['coin-purse','Bank connected'],['flyer','Labels, coming with your rider']].map(r=>`<div class="item">${st(r[0])}<span>${r[1]}</span><i class="tick">✓</i></div>`).join('')}</div>
+<div class="label"><h3>${D[0].name}</h3><p><b>Made ${MADE}</b></p><p><b>Ingredients:</b> ${D[0].ing.toLowerCase()}</p><p><b>Lupe Archuleta</b>, Delta County<br>970-555-0142<br>Registration SAMPLE-0000</p><p>${NOTE}</p><p>cdphe.colorado.gov/dehs/cottage-foods</p></div>`),
+selling:()=>{const d=D[0],n=sold(d),m=S.lmin||20;return kit('selling',`<div class="tile" style="--t:${d.t}">${st(dst(d),d.name,'',-4).replace('style="','style="height:220px;width:100%;')}${bar(n,m,d.cap)}<b>${n} plates sold</b></div><h2>${S.choice=='move'?'Not this month.':n>=m||S.choice?'You’re cooking!':`${m-n} short.`}</h2>
+${n>=m?`<p>${usd(n*15)} paid. Shop Saturday, cook Sunday.</p>`:S.choice?`<p>${S.choice=='move'?'Your neighbors get to swap or get their money back.':`${n} plates, ${usd(n*15)} paid.`}</p>`:`<div class="pick"><button data-choice="cook">Cook anyway</button><button data-choice="move">Let them swap</button></div>`}
+<div class="row" style="align-items:center"><span>Cook if I sell</span><div class="step"><button data-lm="-2" aria-label="Fewer plates">−</button><b>${m}</b><button data-lm="2" aria-label="More plates">+</button></div></div>`,'<button class="btn" data-share>Share my menu</button>')},
+night:()=>{const T=[['2:00','Braise the pork','Write down the temperature'],['3:30','Fill and fold','78 tamales, gloves on'],['4:30','Steam','Both pots'],['5:15','Check the heat','135°F or hotter'],['5:20','Pack the boxes','Your rider brings the labels. Stick one on each box.']],c=S.cook;
+return kit('night',c<5?`<div class="tile gap" style="--t:#f6c445">${st(c==3?'thermometer':c==4?'grocery-bag':'pot','','',-3).replace('style="','style="height:150px;')}<p>${T[c][0]}</p><h2>${T[c][1]}</h2><p>${T[c][2]}</p><button class="btn" data-cook>Done</button></div><div>${T.slice(c+1).map(t=>`<div class="item"><b>${t[0]}</b><span>${t[1]}</span></div>`).join('')}</div>`:`${st('bike','','',-3).replace('style="','style="height:210px;margin:auto;')}<h2>Bags are ready.</h2><div>${[...(S.paid?.items.tamales?[['You',S.paid.items.tamales]]:[]),['Priya',4],['Sam',2],['June',2]].map(x=>`<div class="item"><i class="tick">✓</i><span>${x[0]}</span><b>${x[1]}</b></div>`).join('')}</div><button class="btn alt" data-cook0>Start over</button>`)},
+earned:()=>kit('earned',`${st('coin-purse','','',-5).replace('style="','style="height:230px;margin:auto;')}<h2>You kept $272.</h2><div class="box"><div class="row"><span>26 plates</span><span>$390</span></div><div class="row"><span>Card fees, about</span><span>−$14</span></div><div class="row"><span>Groceries</span><span>−$104</span></div></div>`,`<a class="btn" href="#home">Cook again ${AGAIN}</a>`)};
+const kit=(t,h,b)=>head('cooks','Lupe’s kitchen')+`<main class="app gap"><nav class="tabs">${[['papers','Papers'],['selling','Sell'],['night','Cook'],['earned','Earned']].map(x=>`<a href="#${x[0]}" ${x[0]==t?'aria-current="page"':''}>${x[1]}</a>`).join('')}</nav>${h}</main>`+(b?dock(b):'');
+let last='';
+const draw=()=>{clearTimeout(timer);const h=location.hash.slice(1)||'home',[v,id]=h.split('-');$('#view').innerHTML=v=='dish'?(by(id)?V.dish(id):V.home()):(V[v]||V.home)();if(h!==last){scrollTo(0,0);last=h}
+if(v=='track'&&S.paid&&S.stage<6&&Object.keys(S.paid.items).length&&!(S.stage==1&&Object.keys(S.paid.items).some(i=>sold(by(i))<by(i).min)))timer=setTimeout(()=>{S.stage++;draw()},4500)};
+const go=h=>location.hash=h,add=(id,n=1)=>{S.cart[id]=Math.min(room(by(id)),(S.cart[id]||0)+n)};
+const refund=i=>{const p=S.paid,d=by(i),n=p.items[i]*d.price;delete p.items[i];p.back=(p.back||0)+n;p.msg=`${usd(n)} is on its way back to you.`};
+addEventListener('hashchange',()=>{S.q=1;draw()});
+let g=null;
+addEventListener('pointerdown',e=>{const b=e.target.closest?.('[data-drag]');if(!b||e.button)return;g={id:b.dataset.drag,x:e.clientX,y:e.clientY,el:null}});
+const over=e=>{const r=$('#plate')?.getBoundingClientRect();return r&&e.clientX>r.left&&e.clientX<r.right&&e.clientY>r.top&&e.clientY<r.bottom};
+addEventListener('pointermove',e=>{if(!g)return;if(!g.el&&Math.hypot(e.clientX-g.x,e.clientY-g.y)>8){g.el=new Image;g.el.src=`s/dish-${g.id}.webp`;g.el.className='st ghost';document.body.append(g.el)}if(g.el){g.el.style.left=e.clientX+'px';g.el.style.top=e.clientY+'px';$('#plate')?.classList.toggle('over',!!over(e))}});
+let dragged=0;const drop=e=>{if(!g)return;const o=g;g=null;o.el?.remove();if(o.el){dragged=Date.now();if(e.type=='pointerup'&&over(e))add(o.id);draw()}};
+addEventListener('pointerup',drop);addEventListener('pointercancel',drop);
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.go)go(d.go);else if(d.drag){if(Date.now()-dragged>400){add(d.drag);draw()}}
+else if(d.plus){add(d.plus);draw()}
+else if(d.how){S.how=+d.how;const y=scrollY;draw();scrollTo(0,y);$('.phone').focus({preventScroll:true})}
+else if(d.q){S.q=Math.max(1,Math.min(room(by(location.hash.slice(6))),S.q+ +d.q));draw()}
+else if(d.v){S.vegan=d.v=='1';draw()}else if(d.add){add(d.add,S.q);go('plate')}
+else if(d.c){const n=Math.min(room(by(d.c)),S.cart[d.c]+ +d.n);n>0?S.cart[d.c]=n:delete S.cart[d.c];draw()}
+else if(d.way){S.way=d.way;draw()}else if(d.slot){S.slot=d.slot;draw()}
+else if('pay'in d){b.textContent='Paying…';b.disabled=true;setTimeout(()=>{S.paid={items:{...S.cart},way:S.way,slot:S.slot};S.cart={};S.stage=0;go('track')},700)}
+else if(d.swap){const p=S.paid,a=by(d.swap),z=by(d.to),n=p.items[d.swap],x=(z.price-a.price)*n;delete p.items[d.swap];p.items[z.id]=(p.items[z.id]||0)+n;p.msg=`${z.short} it is.`+(x<0?` ${usd(-x)} comes back to you.`:x>0?` ${usd(x)} more, paid to ${z.cook}.`:'');draw()}
+else if(d.back){refund(d.back);draw()}
+else if('skip'in d){if(S.stage==1)Object.keys(S.paid.items).filter(i=>sold(by(i))<by(i).min).forEach(refund);S.stage=Math.min(6,S.stage+1);draw()}
+else if('again'in d){S.paid=null;S.stage=0;go('home')}
+else if(d.m){S.min=Math.max(6,Math.min(60,S.min+ +d.m));S.mine={dish:$('#mDish').value,name:$('#mName').value};draw()}
+else if(d.lm){S.lmin=Math.max(6,Math.min(40,(S.lmin||20)+ +d.lm));S.choice='';draw()}else if(d.choice){S.choice=d.choice;draw()}
+else if('mine'in d){const x=$('#mDish').value.trim(),n=$('#mName').value.trim();if(!x)return $('#mDish').focus();if(!n)return $('#mName').focus();S.mine={dish:x,name:n};go('home');setTimeout(()=>$('a.dish')?.scrollIntoView({block:'center'}),80)}
+else if('cook'in d){S.cook++;if(S.cook==5&&S.paid?.items.tamales&&S.stage<4)S.stage=4;draw()}else if('cook0'in d){S.cook=0;draw()}
+else if('share'in d){navigator.clipboard.writeText(`I’m making my grandmother’s green chile pork tamales ${DAY}. $15. Order by ${CLOSE} on Grubonia.`).then(()=>b.textContent='Copied, ready to paste',()=>b.textContent='Couldn’t copy here')}});
+draw();
+}</script></body></html>
