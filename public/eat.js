@@ -75,7 +75,7 @@ export function pay(S) {
   if (!cartLines(S).length) return plate(S);
   const usable = Object.entries(cards).filter(([k]) => kind === 'pretend' || k.startsWith('pm_card_'));
   const picked = S.form.card ?? usable.find(([, v]) => v.endsWith(', ' + me?.card))?.[0] ?? usable[0][0];
-  return html`${head('/plate', 'My plate')}<main class="app"><form class="gap" id="pay" data-form="pay">${oops(S.oops)}<h1>${bike ? 'Where’s dinner going?' : 'Who’s picking up?'}</h1><p>${n.day}, ${cart.slot}</p>${!me && html`<a class="link" href="/sign-in?to=/pay" style="margin-top:6px">I’ve ordered before</a>`}
+  return html`${head('/plate', 'My plate')}<main class="app"><form class="gap" id="pay" data-form="pay">${oops(S.oops)}<h1>${bike ? 'Where’s dinner going?' : 'Who’s picking up?'}</h1><p>${n.day}, ${cart.slot}<br><span class="soft">${cartLines(S).map(l => `${l.qty} × ${l.style === 'vegan' ? 'Vegan ' + l.d.short.toLowerCase() : l.d.short}`).join(', ')}</span></p>${!me && html`<a class="link" href="/sign-in?to=/pay" style="margin-top:6px">I’ve ordered before</a>`}
 ${!me && html`${field('Your name', 'name', { value: S.form.name, max: 30, auto: 'given-name' })}`}
 ${(bike || !me) && field(bike ? 'Your porch' : 'Your address', 'address', { value: S.form.address ?? me?.address, max: 120, auto: 'street-address', holder: '100 Sample Street' })}
 ${!me && html`${field('Phone', 'phone', { type: 'tel', value: S.form.phone, max: 20, auto: 'tel', holder: '970-555-0123', hint: 'Practice run: use a made-up 555‑01 number.' })}${field('Password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'Eight letters or more, to follow your dinner.' })}`}
@@ -109,15 +109,15 @@ export function track(S) {
   const { orders, night: n, options, current, tonight } = S.data;
   if (!orders.length) return html`${head()}<main class="app gap">${st('bike', { r: -3, css: 'height:210px;margin-inline:auto' })}<h1>Nothing on the way yet.</h1></main>${dock(html`<a class="btn" href="/plate">Fill my plate</a>`)}`;
   const back = orders.flatMap(o => o.back), gone = back.reduce((a, r) => a + r.amount, 0);
-  if (!orders.some(o => o.lines.length)) return html`${head()}<main class="app gap">${st('coin-purse', { r: -5, css: 'height:230px;margin-inline:auto' })}<h1>Your money’s back.</h1><p>${usd(gone)} ${back.every(r => r.done) ? 'refunded' : 'is on its way back to you'}. See you in ${n.moved ? n.month : n.nextMonth}?</p>${dock(html`<a class="btn" href="/">See the dishes</a>`)}</main>`;
-  const live = orders.filter(o => o.lines.length);
+  if (!orders.some(o => o.lines.length)) return html`${head()}<main class="app gap">${st('coin-purse', { r: -5, css: 'height:230px;margin-inline:auto' })}<h1>${back.every(r => r.done) ? 'Your money’s back.' : 'Your money’s on its way.'}</h1><p>${usd(gone)} ${back.every(r => r.done) ? 'refunded' : 'is going back to your card'}. See you in ${n.moved ? n.month : n.nextMonth}?</p>${dock(html`<a class="btn" href="/">See the dishes</a>`)}</main>`;
+  const live = orders.filter(o => o.lines.length), whole = orders.filter(o => !o.lines.length).flatMap(o => o.back); // orders that all went back
   return html`${head()}<main class="app gap">${oops(S.oops)}${live.map((o, i) => {
     const [title, sub, s] = plateStatus(o, n, tonight, current), bike = o.way === 'bike';
     return html`<section class="gap" ${i > 0 && html`style="border-top:1px solid var(--line);padding-top:26px;margin-top:30px"`}><div data-say>${i ? html`<h2>${title}</h2>` : html`<h1>${title}</h1>`}<p class="soft" style="margin-top:6px">${sub}</p></div>
 ${o.lines.filter(l => l.asking).map(l => alertBox(l, o, options, n))}
 ${s > 2 && bike && current && html`<div class="road" aria-hidden="true">${st('bike', { css: `left:${ROAD[s]}%` })}</div>`}
 ${o.swaps.map(w => html`<p data-say>${w.short} it is.${w.more < 0 ? ` ${usd(-w.more)} comes back to you.` : w.more > 0 ? ` ${usd(w.more)} more, paid to ${w.cook}.` : ' Same price.'}</p>`)}
-${o.back.map(r => html`<p data-say>${usd(r.amount)} ${r.done ? 'went back to your card' : 'is on its way back to you'} for ${r.cook}’s ${r.short.toLowerCase()}.</p>`)}
+${[...o.back, ...(i ? [] : whole)].map(r => html`<p data-say>${usd(r.amount)} ${r.done ? 'went back to your card' : 'is on its way back to you'} for ${r.cook}’s ${r.short.toLowerCase()}.</p>`)}
 <div>${o.lines.map(l => html`<div class="item">${st(pic(l), { r: l.tilt })}<span>${l.qty} × ${l.style === 'vegan' && 'Vegan '}${l.style === 'vegan' ? l.short.toLowerCase() : l.short}, ${l.cook}${l.need > 0 && html`<br><span class="soft small">${l.need} more and ${l.cook} cooks</span>`}${l.porch && l.stage < 6 && html`<br><span class="soft small">${l.porch}</span>`}<span class="steps" role="img" aria-label="${['Paid', 'Paid', 'Orders closed', 'Cooking', 'Packed', bike ? 'On the bike' : 'Ready on the porch', 'Handed over'][l.stage]}">${[2, 3, 4, 5, 6].map(k => html`<i class="${k <= l.stage ? 'on' : ''}"></i>`)}</span></span>${l.face && st(l.face)}</div>`)}</div>
 <div class="box row"><span>Paid to ${[...new Set(o.lines.map(l => l.cook))].join(', ')}</span><b class="tot">${usd(o.lines.reduce((a, l) => a + l.price * l.qty, 0))}</b></div>
 ${o.canTakeBack && html`<button class="btn alt" data-do="backMoved" data-order="${o.id}">Money back</button>`}</section>`;

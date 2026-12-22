@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS menus(id INTEGER PRIMARY KEY, night_id INTEGER NOT NU
 CREATE UNIQUE INDEX IF NOT EXISTS menus_live ON menus(night_id, cook_id) WHERE status!='off';
 CREATE TABLE IF NOT EXISTS temps(id INTEGER PRIMARY KEY, menu_id INTEGER NOT NULL, step INTEGER NOT NULL, f REAL NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS shopped(menu_id INTEGER NOT NULL, item INTEGER NOT NULL, PRIMARY KEY(menu_id, item));
-CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, night_id INTEGER NOT NULL, key TEXT NOT NULL, way TEXT NOT NULL CHECK(way IN ('bike','pickup')), slot TEXT NOT NULL, address TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, night_id INTEGER NOT NULL, key TEXT NOT NULL, asked TEXT NOT NULL, way TEXT NOT NULL CHECK(way IN ('bike','pickup')), slot TEXT NOT NULL, address TEXT NOT NULL,
   status TEXT NOT NULL CHECK(status IN ('paying','paid','failed')), created INTEGER NOT NULL, UNIQUE(user_id, key));
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, menu_id INTEGER NOT NULL, key TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL CHECK(amount > 0), account TEXT NOT NULL, customer TEXT NOT NULL, card TEXT NOT NULL,
   ref TEXT NOT NULL DEFAULT '', status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','held','paid','failed','undo','void')), taken INTEGER NOT NULL DEFAULT 0, fee INTEGER NOT NULL DEFAULT 0);
@@ -173,16 +173,18 @@ export class Town extends DurableObject<Env> {
 
   /** One checkout, one payment per cook. Pressing Pay twice with the same key is one order. */
   async order(user: Row, o: { key: string; night: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; total: number }) {
-    const seen = this.one('SELECT id FROM orders WHERE user_id=? AND key=?', user.id, o.key);
-    if (seen) { await this.#work.get('order' + seen.id); return this.outcome(seen.id); }
+    const asked = JSON.stringify([o.way, o.slot, o.items.map(i => [i.cook, i.menu, i.style, i.qty].join()).sort()]);
+    const seen = this.one('SELECT id, asked FROM orders WHERE user_id=? AND key=?', user.id, o.key);
+    // `other` means the plate changed since that press, so what's on it now was not ordered.
+    if (seen) { await this.#work.get('order' + seen.id); return { ...this.outcome(seen.id), other: seen.asked !== asked }; }
     const { id, payments } = this.tx(() => {
       const night = this.night()!;
       if (night.closed) throw new Oops('Orders are closed for this one.');
       if (night.date !== o.night) throw new Oops(`Dinner’s ${longDay(night.date)} now. Take another look at your plate.`);
       if (!user.card) throw new Oops('Add a card first.', 400);
       if (o.way === 'bike' && !user.address) throw new Oops('Where should the bike go?', 400);
-      const id = this.one("INSERT INTO orders(user_id, night_id, key, way, slot, address, status, created) VALUES(?,?,?,?,?,?,'paying',?) RETURNING id",
-        user.id, night.id, o.key, o.way, o.slot, o.way === 'bike' ? user.address : '', this.now())!.id as number;
+      const id = this.one("INSERT INTO orders(user_id, night_id, key, asked, way, slot, address, status, created) VALUES(?,?,?,?,?,?,?,'paying',?) RETURNING id",
+        user.id, night.id, o.key, asked, o.way, o.slot, o.way === 'bike' ? user.address : '', this.now())!.id as number;
       const payments: number[] = [];
       let total = 0;
       for (const cook of new Set(o.items.map(i => i.cook))) {

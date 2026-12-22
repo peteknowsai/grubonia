@@ -32,6 +32,15 @@ test('pressing Pay five times is one order and one charge', async () => {
   assert.equal((await ada.ok('track')).orders.length, 1);
 });
 
+test('the same key with a different plate says the first one went through, and buys nothing', async () => {
+  const ada = await withCard('Ada'), key = crypto.randomUUID();
+  assert.equal((await ada.order({ lupe: 1, eleni: 1 }, { key })).other, undefined);
+  assert.equal((await ada.order({ eleni: 1, lupe: 1 }, { key })).other, false, 'the same plate in another order');
+  const r = await ada.order({ marisol: 1 }, { key });
+  assert.deepEqual([r.status, r.other], ['paid', true]);
+  assert.equal(row(await books(), 'Ada').charged, 3300);
+});
+
 test('a declined card buys nothing and frees the plates', async () => {
   const ada = await withCard('Ada', 'pm_card_visa_chargeDeclined'), before = dish(await desk.ok('town'), 'lupe').left;
   const r = await ada.order({ lupe: 3 });

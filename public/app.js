@@ -14,14 +14,14 @@ const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)
 // ---- Talking to the server ----
 
 let era = 0; // goes up when someone else signs in, so a late answer to the last person is ignored
-async function ask(path, body) {
+async function ask(path, body, who = S.town?.me?.id ?? '') {
   const mine = era;
   let res, out;
   // An answer cut off halfway says nothing about what happened, so it counts as no answer.
-  try { res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-who': String(S.town?.me?.id ?? '') }, body: JSON.stringify(body) } : {}); out = await res.json(); }
+  try { res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-who': String(who) }, body: JSON.stringify(body) } : {}); out = await res.json(); }
   catch { throw Object.assign(new Error('We lost the connection. Try again.'), { offline: true }); }
   if (out.town && mine === era) {
-    if (S.town?.me && S.town.me.id !== out.town.me?.id) forget();
+    if (S.town && S.town.me?.id !== out.town.me?.id && !path.startsWith('sign-')) forget();
     S.town = out.town;
   }
   if (!res.ok) throw Object.assign(new Error(out.error), { status: res.status, ...out });
@@ -168,14 +168,19 @@ const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id
 const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: l.d.menu, style: l.style, qty: l.qty })) });
 async function pay(body) {
   let r;
+  const who = S.town.me.id; // whoever pressed Pay, even if someone else signs in before the answer comes
   // No answer? Ask again with the same key, which finds the first try instead of paying twice.
-  try { r = await ask('order', body).catch(e => { if (e.offline) return ask('order', body); throw e; }); }
+  try { r = await ask('order', body, who).catch(e => { if (e.offline) return ask('order', body, who); throw e; }); }
   catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); throw e; }
   if (r.status === 'paying') throw new Error('Still going through. Press Pay again. You won’t be charged twice.');
   if (r.status !== 'paid') {
     // The old key belongs to the failed try. A new one lets them try again.
     S.cart.key = crypto.randomUUID(); saveCart();
     throw new Error(r.undoing ? 'That didn’t go through. Anything we charged is going back to your card.' : 'That card didn’t go through. You weren’t charged.');
+  }
+  if (r.other) {
+    S.cart.key = crypto.randomUUID(); saveCart();
+    throw new Error('Your last plate went through after all, and it’s paid for. This one isn’t ordered yet. Press Pay to add it.');
   }
   S.cart = { ...freshCart(), way: S.cart.way, slot: S.cart.slot }; saveCart();
   S.busy = false;
@@ -228,17 +233,17 @@ const next = () => { const to = new URLSearchParams(location.search).get('to'); 
 const FORMS = {
   signIn: f => act(async () => { const was = S.town.me?.id; await ask('sign-in', f); newPerson(); if (was && was !== S.town.me.id) { S.cart = freshCart(); saveCart(); } S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
-    const body = onScreen(), mine = era, still = () => { if (mine !== era) throw new Error('Someone else is signed in here now. Take another look.'); };
+    const body = onScreen();
     return act(async () => {
-      if (!S.town.me) await ask('sign-up', f);
-      still();
+      if (!S.town.me) { await ask('sign-up', f); newPerson(); }
+      const mine = era, still = () => { if (mine !== era) throw new Error('Someone else is signed in here now. Take another look.'); };
       await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card });
       still();
       await pay(body);
     });
   },
   start: f => { S.form = { ...S.form, ...f }; return S.town.me ? act(newKitchen) : go('/cooks/you'); },
-  you: f => { const { password, ...rest } = f; S.form = { ...S.form, ...rest }; return act(async () => { if (!S.town.me) await ask('sign-up', { ...S.form, password }); await newKitchen(); }); },
+  you: f => { const { password, ...rest } = f; S.form = { ...S.form, ...rest }; return act(async () => { if (!S.town.me) { await ask('sign-up', { ...S.form, password }); newPerson(); } await newKitchen(); }); },
   dish: f => paper('dish', { ...f, price: Number(f.price), meat: !!f.meat }),
   class: f => paper('class', { day: f.day, covers: !!f.covers }),
   number: f => paper('number', f),
@@ -300,7 +305,17 @@ setInterval(() => {
 }, 4000);
 // Someone signed in or out in another tab: nothing of the last person's stays on this one.
 const newPerson = () => { era++; try { localStorage.setItem(WHO, crypto.randomUUID()); } catch { /* private window */ } };
-addEventListener('storage', e => { if (e.key === WHO) { era++; forget(); S.town = S.data = null; S.broken = ''; show(); } });
-addEventListener('storage', e => { if (e.key === CART) { S.cart = { ...readCart(), night: S.cart.night }; if (S.town) { draw(); load(true); } } });
+addEventListener('storage', e => { if (e.key === WHO) { era++; forget(); S.town = S.data = null; S.broken = ''; show().then(() => S.town?.me && ordering() && notice(`You’re signed in as ${S.town.me.name} now.`)); } });
+addEventListener('storage', e => {
+  if (e.key !== CART) return;
+  const holds = c => JSON.stringify([c.items, c.menus]), was = holds(S.cart);
+  S.cart = { ...readCart(), night: S.cart.night };
+  if (!S.town) return;
+  // Nobody pays for a plate they haven't seen.
+  if (was !== holds(S.cart) && ordering() && !S.busy) return void go('/plate', true).then(() => notice('Your plate changed in another tab.'));
+  draw(); load(true);
+});
+const ordering = () => ['plate', 'pay'].includes(place().a);
+const notice = words => { S.oops = [words, S.oops].filter(Boolean).join(' '); draw(); };
 
 show();
