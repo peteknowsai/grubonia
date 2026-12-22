@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS cooks(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL U
   meat INTEGER NOT NULL DEFAULT 0, meat_ok INTEGER NOT NULL DEFAULT 0, min INTEGER NOT NULL, cap INTEGER NOT NULL, class_on TEXT NOT NULL DEFAULT '', applied INTEGER NOT NULL DEFAULT 0,
   reg_number TEXT NOT NULL DEFAULT '', reg_on TEXT NOT NULL DEFAULT '', account TEXT NOT NULL DEFAULT '', bank_ready INTEGER NOT NULL DEFAULT 0, sample INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS nights(id INTEGER PRIMARY KEY, date TEXT NOT NULL UNIQUE, checked INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0,
-  moved_from TEXT, moved_at INTEGER, rider_id INTEGER);
+  moved_from TEXT, moved_order INTEGER, rider_id INTEGER);
 CREATE TABLE IF NOT EXISTS menus(id INTEGER PRIMARY KEY, night_id INTEGER NOT NULL, cook_id TEXT NOT NULL, price INTEGER NOT NULL, min INTEGER NOT NULL, cap INTEGER NOT NULL,
   status TEXT NOT NULL DEFAULT 'selling' CHECK(status IN ('selling','short','on','off')), steps INTEGER NOT NULL DEFAULT 0, spent INTEGER, UNIQUE(night_id, cook_id));
 CREATE TABLE IF NOT EXISTS temps(id INTEGER PRIMARY KEY, menu_id INTEGER NOT NULL, step INTEGER NOT NULL, f REAL NOT NULL, at INTEGER NOT NULL);
@@ -87,7 +87,7 @@ export class Town extends DurableObject<Env> {
   #step(now: number): boolean {
     const n = this.night();
     if (!n) { this.all('INSERT INTO nights(date) VALUES(?)', nightAfter(addDays(dateOf(now), -1))); return true; }
-    if (!n.checked && now >= checkAt(n.date)) { this.#check(n, now); return true; }
+    if (!n.checked && now >= checkAt(n.date)) { this.#check(n); return true; }
     if (n.checked && !n.closed) {
       const short = this.all("SELECT * FROM menus WHERE night_id=? AND status='short'", n.id);
       if (short.length && now >= chooseBy(n.date)) { short.forEach(m => this.letGo(m)); return true; }
@@ -101,14 +101,15 @@ export class Town extends DurableObject<Env> {
   }
 
   /** One week out: cooks at their minimum are on, short cooks choose. Nobody there? The night moves. */
-  #check(n: Row, now: number) {
+  #check(n: Row) {
     const menus = this.all("SELECT * FROM menus WHERE night_id=? AND status!='off'", n.id);
     if (menus.some(m => m.status === 'on')) {
       this.all("UPDATE menus SET status='short' WHERE night_id=? AND status='selling'", n.id);
       this.all('UPDATE nights SET checked=1 WHERE id=?', n.id);
       return;
     }
-    this.all('UPDATE nights SET date=?, moved_from=date, moved_at=? WHERE id=?', nightAfter(n.date), now, n.id);
+    // moved_order is the last order placed before the move: those neighbors can take their money back.
+    this.all('UPDATE nights SET date=?, moved_from=date, moved_order=(SELECT coalesce(max(id),0) FROM orders) WHERE id=?', nightAfter(n.date), n.id);
     // Nobody's cooking this month, so an open alert has nothing to swap to. Its money goes back now.
     const back = ALL_SHORT === 'refund' ? ['paid', 'asking'] : ['asking'];
     this.all("SELECT l.id, l.status FROM lines l JOIN menus m ON m.id=l.menu_id WHERE m.night_id=?", n.id)
@@ -269,9 +270,9 @@ export class Town extends DurableObject<Env> {
   /** The night moved a month: give back a plate bought before that. */
   moneyBackMoved(user: Row, orderId: number) {
     this.tx(() => {
-      const o = this.one('SELECT o.id, o.created, n.moved_at, n.closed FROM orders o JOIN nights n ON n.id=o.night_id WHERE o.id=? AND o.user_id=?', orderId, user.id);
+      const o = this.one('SELECT o.id, n.moved_order, n.closed FROM orders o JOIN nights n ON n.id=o.night_id WHERE o.id=? AND o.user_id=?', orderId, user.id);
       if (!o) throw new Oops('We can’t find that one.', 404);
-      if (o.closed || !o.moved_at || o.created > o.moved_at) throw new Oops('This plate is set for its night.');
+      if (o.closed || o.id > (o.moved_order ?? 0)) throw new Oops('This plate is set for its night.');
       this.all("SELECT id FROM lines WHERE order_id=? AND status IN ('paid','asking')", orderId).forEach(l => this.refundLine(l.id, 'night moved'));
     });
   }

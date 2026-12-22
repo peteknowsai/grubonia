@@ -95,9 +95,9 @@ function track(t: Town, me: Row) {
     const rows = t.all("SELECT l.*, m.steps, m.status menu_status, c.id cook_id, c.cook, c.dish, c.address FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id WHERE l.order_id=? AND l.status!='failed' AND l.status!='held' ORDER BY l.id", o.id);
     const refunds = t.all('SELECT r.amount, r.status, r.why, l.id line FROM refunds r JOIN lines l ON l.id=r.line_id WHERE l.order_id=?', o.id);
     return {
-      id: o.id, way: o.way, slot: o.slot, address: o.address, canTakeBack: !!n.moved_at && !n.closed && o.created <= n.moved_at,
+      id: o.id, way: o.way, slot: o.slot, address: o.address, canTakeBack: !n.closed && o.id <= (n.moved_order ?? 0),
       lines: rows.filter(l => ['paid', 'asking', 'answering'].includes(l.status)).map(l => ({
-        id: l.id, cookId: l.cook_id, cook: l.cook, short: shortName({ id: l.cook_id, dish: l.dish }), style: l.style, qty: l.qty, price: l.price, asking: l.status !== 'paid', ...art(l.cook_id),
+        id: l.id, cookId: l.cook_id, cook: l.cook, short: shortName({ id: l.cook_id, dish: l.dish }), style: l.style, qty: l.qty, price: l.price, asking: l.status !== 'paid', menu: l.menu_status, ...art(l.cook_id),
         stage: l.done_at ? 6 : l.out_at ? 5 : l.packed_at ? (o.way === 'pickup' ? 5 : 4) : l.steps ? 3 : n.closed ? 2 : n.checked ? 1 : 0,
         // A pickup address is shown once orders close, and only to the person picking up.
         ...(o.way === 'pickup' && n.closed && l.status === 'paid' ? { porch: l.address } : {}),

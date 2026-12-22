@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node scripts/start.mjs",
     "types": "tsc --noEmit",
-    "test": "node --test --test-concurrency=1 \"test/*.test.mjs\"",
+    "test": "node --test \"test/*.test.mjs\"",
     "check": "npm run types && npm test"
   },
   "devDependencies": {

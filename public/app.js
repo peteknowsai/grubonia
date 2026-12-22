@@ -1,0 +1,250 @@
+// Where each address goes, what each button does, and keeping the screen up to date.
+import { MENU } from '/settings.js';
+import * as eat from '/eat.js';
+import * as cook from '/kitchen.js';
+import * as rider from '/ride.js';
+import { hour } from '/lib.js';
+
+const CART = 'grubonia.plate', $ = s => document.querySelector(s);
+const freshCart = () => ({ items: {}, way: 'bike', slot: '6:00', key: crypto.randomUUID() });
+const readCart = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.key ? c : freshCart(); } catch { return freshCart(); } };
+const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: {}, startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
+const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)); } catch { /* private window: the plate lasts until the tab closes */ } };
+
+// ---- Talking to the server ----
+
+async function ask(path, body) {
+  let res;
+  try { res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+  catch { throw Object.assign(new Error('We lost the connection. Try again.'), { offline: true }); }
+  const out = await res.json().catch(() => ({ error: 'Something went wrong on our side. Try again.' }));
+  if (out.town) S.town = out.town;
+  if (!res.ok) throw Object.assign(new Error(out.error), { status: res.status, ...out });
+  return out;
+}
+
+// ---- Screens ----
+
+const TITLES = { '': 'A taste of your town', plate: 'My plate', pay: 'Pay', track: 'My dinner', 'sign-in': 'Sign in', cooks: 'Cook with us', kitchen: 'My kitchen', see: 'A cook’s kitchen', ride: 'My ride', labels: 'Labels', desk: 'Test desk' };
+const DATA = { track: () => 'track', kitchen: () => 'kitchen', ride: () => 'ride', labels: id => 'labels/' + id, desk: () => 'desk' };
+const place = () => { const [a = '', b = '', c] = location.pathname.split('/').slice(1); return { a, b, c }; };
+const view = () => {
+  if (S.broken) return eat.broken(S);
+  const { a, b, c } = place();
+  if (c) return eat.lost();
+  switch (a) {
+    case '': return eat.home(S);
+    case 'dish': return eat.dish(S, b);
+    case 'plate': return eat.plate(S);
+    case 'pay': return eat.pay(S);
+    case 'sign-in': return eat.signIn(S);
+    case 'track': return eat.track(S);
+    case 'cooks': return b === 'you' ? cook.cooksYou(S) : cook.cooks(S);
+    case 'kitchen': return cook.kitchen(S, b || 'papers');
+    case 'see': return cook.kitchen({ ...S, data: cook.tour(b) }, b || 'papers', '/see');
+    case 'ride': return rider.ride(S);
+    case 'labels': return rider.labels(S);
+    case 'desk': return rider.desk(S);
+    default: return eat.lost();
+  }
+};
+
+let shown = '';
+const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
+/** Draws the screen if it changed, keeping the keyboard where it was. */
+function draw() {
+  const next = String(view());
+  if (next === shown) return;
+  const had = document.activeElement, key = keyOf(had);
+  $('#view').innerHTML = shown = next;
+  if (key && had !== document.activeElement) $(`#view ${key}`)?.focus({ preventScroll: true });
+}
+const say = words => { $('#say').textContent = words; };
+
+let visit = 0;
+async function load(quiet) {
+  const mine = ++visit, { a, b } = place();
+  try {
+    const out = DATA[a] ? await ask(DATA[a](b)) : S.town && !quiet && a !== '' && a !== 'dish' && a !== 'plate' ? {} : await ask('town');
+    if (!S.town) await ask('town');
+    if (mine !== visit) return false;
+    if (DATA[a]) S.data = out;
+    S.broken = '';
+  } catch (e) {
+    if (mine !== visit) return false;
+    if (e.status === 401) { go('/sign-in?to=' + encodeURIComponent(location.pathname), true); return false; }
+    if (e.status === 403 && a === 'kitchen') { go('/cooks', true); return false; }
+    if (quiet) return false;
+    S.broken = e.message;
+  }
+  trimCart();
+  draw();
+  return true;
+}
+/** Someone else may have bought the last ones: the plate never holds more than what's left. */
+function trimCart() {
+  if (!S.town) return;
+  const left = Object.fromEntries(S.town.dishes.map(d => [d.id, eat.canAdd(d, S.town.night) ? d.left : 0]));
+  let changed = '';
+  for (const k of Object.keys(S.cart.items)) {
+    const id = k.split(':')[0], n = Math.min(S.cart.items[k], left[id] ?? 0);
+    if (n < S.cart.items[k]) { const d = S.town.dishes.find(d => d.id === id); changed = n ? `Only ${n} left from ${d.cook}.` : `${d ? `${d.short} from ${d.cook}` : 'That dish'} is gone, so we took it off your plate.`; }
+    if (n > 0) { S.cart.items[k] = n; left[id] -= n; } else delete S.cart.items[k];
+  }
+  if (changed) { if (!S.town.night.closed) S.oops = changed; saveCart(); }
+}
+async function show() {
+  const { a } = place();
+  document.title = (TITLES[a] ?? S.town?.dishes.find(d => d.id === place().b)?.dish ?? 'Grubonia') + (a ? ', Grubonia' : ' | Grubonia');
+  if (await load()) { scrollTo(0, 0); const h = $('#view h1, #view h2'); if (h && shown.length && show.moved) { h.tabIndex = -1; h.style.outline = 'none'; h.focus({ preventScroll: true }); } show.moved = true; }
+}
+function go(to, swap) {
+  history[swap ? 'replaceState' : 'pushState'](null, '', to);
+  Object.assign(S, { q: 1, oops: '', copied: null, open: null, data: null });
+  return show();
+}
+addEventListener('popstate', () => { Object.assign(S, { q: 1, oops: '', copied: null, open: null, data: null }); show(); });
+
+/** Runs one action at a time, shows what went wrong, and refreshes. */
+async function act(job, { stay = false } = {}) {
+  if (S.busy) return;
+  S.busy = true; S.oops = ''; draw();
+  try { await job(); } catch (e) { if (e.status === 401) { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; }
+  S.busy = false;
+  if (stay || S.oops) keepForm();
+  if (DATA[place().a]) { const words = S.oops; await load(true); S.oops ||= words; }
+  trimCart(); draw();
+  if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
+}
+const keepForm = () => { const f = $('#view form'); if (f) S.form = { ...S.form, ...Object.fromEntries(new FormData(f)) }; };
+
+// ---- Buttons ----
+
+const change = (key, n) => { S.oops = ''; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else delete S.cart.items[key]; trimCart(); saveCart(); };
+async function pay() {
+  const lines = eat.cartLines(S), body = { key: S.cart.key, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: lines.map(l => ({ cook: l.d.id, style: l.style, qty: l.qty })) };
+  let r;
+  try { r = await ask('order', body); }
+  catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); throw e; }
+  if (r.status !== 'paid') {
+    // The old key belongs to the failed try. A new one lets them try again.
+    S.cart.key = crypto.randomUUID(); saveCart();
+    throw new Error(r.undoing ? 'That didn’t go through. Any charge is being undone.' : 'That card didn’t go through. You weren’t charged.');
+  }
+  S.cart = { ...freshCart(), way: S.cart.way, slot: S.cart.slot }; saveCart();
+  S.busy = false;
+  await go('/track');
+}
+const numbers = (dMin, dCap) => act(() => { const m = S.data.menu; return ask('kitchen/numbers', { min: m.min + dMin, cap: m.cap + dCap }); });
+const DO = {
+  how: d => { S.how = +d.i; draw(); say(document.querySelector('.phone strong').textContent); },
+  q: d => { S.q = Math.max(1, S.q + +d.n); draw(); },
+  style: d => { S.vegan = d.v === '1'; draw(); },
+  add: d => { change(d.key, +d.n); go('/plate'); },
+  plus: d => { change(d.key, 1); draw(); said(d.key); },
+  count: d => { change(d.key, +d.n); draw(); said(d.key); },
+  way: d => { S.cart.way = d.v; saveCart(); draw(); },
+  slot: d => { S.cart.slot = d.v; saveCart(); draw(); },
+  pay: () => { const { me } = S.town; if (!me || !me.card || (S.cart.way === 'bike' && !me.address)) return go('/pay'); act(pay); },
+  swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, style: d.style })),
+  back: d => act(() => ask('money-back', { line: +d.line })),
+  backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
+  signOut: () => act(async () => { await ask('sign-out', {}); S.cart = freshCart(); S.form = {}; saveCart(); }),
+  again: () => { S.broken = ''; show(); },
+  startMin: d => { keepForm(); S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
+  applied: () => act(() => ask('kitchen/applied', {}), { stay: true }),
+  meat: () => act(() => ask('kitchen/meat', {})),
+  bank: d => d.down !== undefined ? act(() => ask('desk/bank', { down: d.down === '1' })) : act(async () => { const r = await ask('kitchen/bank', {}); if (r.url) location.href = r.url; }),
+  open: () => act(async () => { await ask('kitchen/open', {}); S.busy = false; await go('/kitchen/sell'); }),
+  min: d => numbers(+d.n, 0), cap: d => numbers(0, +d.n),
+  choose: d => act(() => ask('kitchen/choose', { cook: d.cook === '1' })),
+  drop: () => act(() => ask('kitchen/drop', {})),
+  copy: async d => {
+    const k = place().a === 'see' ? cook.tour('sell') : S.data;
+    try { await navigator.clipboard.writeText(cook.posts(k)[+d.i][1]); S.copied = d.share ? 'share' : +d.i; say('Copied'); } catch { S.oops = 'Couldn’t copy here. Press and hold the words instead.'; }
+    draw();
+  },
+  shop: (d, el) => act(() => ask('kitchen/shop', { item: +d.i, got: el.checked })),
+  pack: (d, el) => act(() => ask('kitchen/pack', { order: +d.order, packed: el.checked })),
+  handed: d => act(() => ask('kitchen/handed', { order: +d.order })),
+  take: () => act(() => ask('ride/take', {})),
+  got: d => act(() => ask('ride/got', { cook: d.cook })),
+  done: d => act(() => ask('ride/done', { order: +d.order })),
+  late: d => act(() => ask('ride/late', { order: +d.order })),
+  print: () => print(),
+  clock: () => act(() => ask('desk/clock', { to: 'next' })),
+  scene: d => act(async () => { await ask('desk/start', { scene: d.scene }); S.cart = freshCart(); saveCart(); }),
+  be: d => act(async () => { await ask('desk/be', { user: +d.user }); S.cart = freshCart(); S.form = {}; saveCart(); S.town = null; S.busy = false; await go(d.to); }),
+};
+const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d => d.id === key.split(':')[0]); say(d ? `${n} ${d.short} on your plate` : ''); };
+
+const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
+const FORMS = {
+  signIn: f => act(async () => { S.form = { phone: f.phone }; await ask('sign-in', f); S.form = {}; S.busy = false; await go(next()); }),
+  pay: f => {
+    S.form = f;
+    return act(async () => {
+      if (!S.town.me) await ask('sign-up', f);
+      await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card });
+      S.form = {};
+      await pay();
+    });
+  },
+  start: f => { S.form = { ...S.form, ...f }; return S.town.me ? act(newKitchen) : go('/cooks/you'); },
+  you: f => { S.form = { ...S.form, ...f }; return act(async () => { if (!S.town.me) await ask('sign-up', S.form); await newKitchen(); }); },
+  dish: f => paper('dish', { ...f, price: Number(f.price), meat: !!f.meat }),
+  class: f => paper('class', { day: f.day, covers: !!f.covers }),
+  number: f => paper('number', f),
+  spent: f => act(() => ask('kitchen/spent', f)),
+  step: f => act(() => ask('kitchen/step', { step: S.data.menu.steps, f: f.f })),
+  clock: f => act(() => ask('desk/clock', { date: f.date, hour: +f.hour })),
+};
+const paper = (name, body) => act(async () => { S.open = name; await ask('kitchen/' + name, body); S.open = null; });
+async function newKitchen() {
+  if (!S.form.dish) return go('/cooks');
+  await ask('kitchen/dish', { dish: S.form.dish, min: S.startMin });
+  S.form = {}; S.busy = false;
+  await go('/kitchen/papers');
+}
+
+// The tour is for looking: its buttons don't do anything but copy.
+const looking = name => place().a === 'see' && name !== 'copy';
+let dragged = 0;
+document.addEventListener('click', e => {
+  const link = e.target.closest('a[href]');
+  if (link && !link.target && link.origin === location.origin && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); return void go(link.pathname + link.search); }
+  const b = e.target.closest('button,input[data-do]');
+  if (!b || b.disabled) return;
+  if (b.dataset.drag) { if (Date.now() - dragged > 400) DO.plus({ key: b.dataset.drag }); return; }
+  if (b.dataset.do && !looking(b.dataset.do)) DO[b.dataset.do](b.dataset, b);
+});
+document.addEventListener('submit', e => { e.preventDefault(); const name = e.target.dataset.form; if (name && !looking(name)) FORMS[name](Object.fromEntries(new FormData(e.target))); });
+
+// ---- Dragging a sticker onto the plate ----
+
+let grab = null;
+const over = e => { const r = $('#plate')?.getBoundingClientRect(); return r && Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 20; };
+addEventListener('pointerdown', e => { const b = e.target.closest?.('[data-drag]'); if (b && !b.disabled && !e.button) { grab = { id: b.dataset.drag, pic: b.dataset.pic, x: e.clientX, y: e.clientY, el: null }; try { b.releasePointerCapture(e.pointerId); } catch { /* mouse */ } } });
+addEventListener('pointermove', e => {
+  if (!grab) return;
+  if (!grab.el && Math.hypot(e.clientX - grab.x, e.clientY - grab.y) > 8) { grab.el = new Image(); grab.el.src = `/s/${grab.pic}.webp`; grab.el.className = 'st ghost'; document.body.append(grab.el); }
+  if (grab.el) { grab.el.style.left = e.clientX + 'px'; grab.el.style.top = e.clientY + 'px'; $('#plate')?.classList.toggle('over', !!over(e)); }
+});
+const drop = e => {
+  if (!grab) return;
+  const g = grab; grab = null; g.el?.remove(); $('#plate')?.classList.remove('over');
+  if (g.el) { dragged = Date.now(); if (e.type === 'pointerup' && over(e)) DO.plus({ key: g.id }); }
+};
+addEventListener('pointerup', drop); addEventListener('pointercancel', drop);
+
+// ---- Staying up to date ----
+
+const typing = () => /INPUT|TEXTAREA|SUMMARY/.test(document.activeElement?.tagName ?? '') || !!$('#view details[open]:not([data-paper])');
+setInterval(() => {
+  const { a, b } = place();
+  if (document.hidden || S.busy || grab || S.broken || typing()) return;
+  if (['', 'dish', 'plate', 'track', 'ride'].includes(a) || (a === 'kitchen' && b !== 'papers')) load(true);
+}, 4000);
+addEventListener('storage', e => { if (e.key === CART) { S.cart = readCart(); if (S.town) draw(); } });
+
+show();
