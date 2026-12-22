@@ -3,7 +3,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { ALL_SHORT, DISHES, MENU, NIGHT, PLAN } from '../public/settings.js';
 import { PretendPayments, StripePayments, refuseLiveKeys, type Charge, type Payments } from './payments.ts';
-import { addDays, checkAt, chooseBy, closeAt, dateOf, endAt, nightAfter } from './time.ts';
+import { addDays, checkAt, chooseBy, closeAt, dateOf, endAt, longDay, nightAfter } from './time.ts';
 import { handle } from './api.ts';
 
 export class Oops extends Error {
@@ -172,12 +172,13 @@ export class Town extends DurableObject<Env> {
   // ---- Paying ----
 
   /** One checkout, one payment per cook. Pressing Pay twice with the same key is one order. */
-  async order(user: Row, o: { key: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; total: number }) {
+  async order(user: Row, o: { key: string; night: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; total: number }) {
     const seen = this.one('SELECT id FROM orders WHERE user_id=? AND key=?', user.id, o.key);
     if (seen) { await this.#work.get('order' + seen.id); return this.outcome(seen.id); }
     const { id, payments } = this.tx(() => {
       const night = this.night()!;
       if (night.closed) throw new Oops('Orders are closed for this one.');
+      if (night.date !== o.night) throw new Oops(`Dinner’s ${longDay(night.date)} now. Take another look at your plate.`);
       if (!user.card) throw new Oops('Add a card first.', 400);
       if (o.way === 'bike' && !user.address) throw new Oops('Where should the bike go?', 400);
       const id = this.one("INSERT INTO orders(user_id, night_id, key, way, slot, address, status, created) VALUES(?,?,?,?,?,?,'paying',?) RETURNING id",
@@ -189,6 +190,7 @@ export class Town extends DurableObject<Env> {
         const m = this.#reserve(night, cook, qty, mine[0].menu);
         const pid = this.#payment(id, m, qty * m.price, `grubonia:${this.#run()}:${id}:${m.id}`, user);
         for (const i of mine) {
+          if (i.menu !== m.id) throw new Oops(`${m.cook} changed the menu. Take another look.`);
           if (i.style === 'vegan' && !m.vegan_ing) throw new Oops('There’s no vegan version of that one.', 400);
           this.all('INSERT INTO lines(order_id, menu_id, payment_id, style, qty, price) VALUES(?,?,?,?,?,?)', id, m.id, pid, i.style, i.qty, m.price);
         }

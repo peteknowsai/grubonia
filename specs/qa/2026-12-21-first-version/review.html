@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>✅ Grubonia, first version · review</title>
+
+<style>
+  :root{--page:#f5f5f7;--card:#fff;--ink:#1d1d1f;--slate:#515154;--mut:#6e6e73;
+    --line:#e3e3e8;--amber:#9a6414;--grn:#3f7d4e;--red:#b4543a;}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);
+    font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    -webkit-font-smoothing:antialiased;padding:40px 20px}
+  .wrap{max-width:700px;margin:0 auto}
+  h1{font-size:36px;line-height:1.3;margin:6px 0 2px;font-weight:600}
+  .sub{color:var(--slate);margin:0 0 22px;font-size:15px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 22px;margin:14px 0}
+  .card h2{margin:0 0 12px;text-transform:uppercase;color:var(--mut);
+    font-weight:700;font-size:12px;letter-spacing:.14em}
+  ul{margin:0;padding-left:18px} li{margin:7px 0}
+  li b{color:var(--ink)}
+  .shipped li::marker{color:var(--grn)}
+  .eye{border-left:3px solid var(--amber);padding:8px 0 8px 14px;margin:10px 0}
+  .eye .q{font-weight:700;margin:0 0 2px}
+  .eye .d{color:var(--slate);font-size:14px;margin:0}
+  .pill{display:inline-block;background:#e7f0e7;color:#2f6a3e;border:1px solid #cfe3cf;
+    border-radius:20px;padding:2px 11px;font-size:13px;font-weight:600;margin:2px 4px 2px 0}
+  .verdict{text-align:center;font-size:22px;margin:26px 0 4px;font-weight:600}
+  .foot{color:var(--mut);font-size:13px;margin-top:16px;text-align:center}
+  code{background:#ececf0;border-radius:5px;padding:1px 6px;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+  a{color:var(--amber)}
+  .vpill{display:inline-block;background:#e7f0e7;color:#2f6a3e;border:1px solid #cfe3cf;
+    border-radius:6px;padding:2px 9px;font-size:12px;font-weight:700;letter-spacing:.04em;
+    text-transform:uppercase;margin-left:8px;vertical-align:1px}
+  .cand{border-left:3px solid var(--slate);padding:2px 0 2px 14px;margin:10px 0}
+  .cand .t{font-weight:700;margin:0}
+  .cand .w{color:var(--slate);font-size:14px;margin:2px 0 0}
+  details.card summary{cursor:pointer;color:var(--mut);font-weight:700;font-size:12px;letter-spacing:.14em;text-transform:uppercase}
+  details.card h2{margin:18px 0 10px}
+  .dest{display:inline-block;border-radius:5px;padding:1px 8px;font-size:11px;font-weight:700;
+    letter-spacing:.04em;text-transform:uppercase;margin-left:8px;vertical-align:1px;
+    background:#ececf0;color:var(--slate);border:1px solid var(--line)}
+  .where{list-style:none;padding:0} .where li{margin:6px 0}
+  .where .k{display:inline-block;min-width:92px;color:var(--mut);font-size:13px}
+  .storyboard{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-items:start}
+  .beat{margin:0}
+  .beat img{width:100%;height:auto;max-height:560px;object-fit:contain;object-position:top;
+    border:1px solid var(--line);
+    border-radius:8px;display:block}
+  .beat figcaption{font-size:12px;color:var(--slate);margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Review: Grubonia, first version</h1>
+  <p class="sub">A whole pretend month works, start to finish, on this Mac.</p>
+  <div class="card shipped"><h2>What you can now do</h2><ul>
+    <li><b>Order dinner.</b> Drop stickers on a plate, or tap Add. One checkout pays each cook directly, with pretend money.</li>
+    <li><b>Get a cook ready.</b> Dish, class, Colorado number, meat, bank and label, one step at a time.</li>
+    <li><b>Handle a short cook.</b> They choose to cook anyway or let go. Neighbors swap or get their money back.</li>
+    <li><b>Run the weekend.</b> Shopping list, cooking plan, temperatures, labels, one rider, and what each cook kept.</li>
+    <li><b>Try any of it fast.</b> The test desk moves the clock, lets you be anyone, and checks every dollar.</li>
+  </ul></div>
+  <div class="card"><h2>Proof it works <span class="vpill">Works</span></h2><div class="storyboard">
+    <figure class="beat"><img src="home.png" alt="Home, on a phone"><figcaption>Home, on a phone</figcaption></figure><figure class="beat"><img src="alert.png" alt="One week out: Ben is short, so swap or get money back"><figcaption>One week out: Ben is short, so swap or get money back</figcaption></figure><figure class="beat"><img src="earned.png" alt="What Lupe kept"><figcaption>What Lupe kept</figcaption></figure>
+  </div></div>
+  <div class="card"><h2>Needs you</h2>
+    <div class="eye"><p class="q">If no cook fills up, should paid orders move with the dinner?</p><p class="d">Now they do, with money back in one tap. One setting switches it to refunding everyone.</p></div>
+    <div class="eye"><p class="q">Is “anything not marked handed over by midnight is refunded” right?</p><p class="d">It protects neighbors. A rider who forgets to tap costs the cook that sale. Packed pickups count as picked up.</p></div>
+    <div class="eye"><p class="q">Real Stripe hasn’t been tried.</p><p class="d">It needs a Stripe account in your name and a test key.</p></div>
+  </div>
+  <div class="card"><h2>Where it is</h2><ul class="where">
+    <li><span class="k">The town</span><a href="http://localhost:8027">localhost:8027</a>, on this Mac, after <code>npm start</code></li>
+    <li><span class="k">Test desk</span><a href="http://localhost:8027/desk">localhost:8027/desk</a></li>
+  </ul></div>
+  <div class="verdict">Tested. On this Mac only, not published.</div>
+  <details class="card"><summary>For the record</summary>
+    <h2>Already checked</h2>
+    <span class="pill">types</span><span class="pill">42 tests</span><span class="pill">6 walks in Chrome</span><span class="pill">two outside reviewers</span><span class="pill">design critique</span>
+    <p style="margin:10px 0 0;font-size:14px;color:var(--slate)">Payments ran on a pretend Stripe with its own books. The Stripe adapter was only checked against a stand-in. No screen reader, real phone, Safari or printer was used.</p>
+    <h2>The walk</h2><div class="storyboard"><figure class="beat"><img src="plate.png" alt="The plate"><figcaption>The plate</figcaption></figure><figure class="beat"><img src="sell.png" alt="Noi, one short"><figcaption>Noi, one short</figcaption></figure><figure class="beat"><img src="ride.png" alt="The rider, out with dinner"><figcaption>The rider, out with dinner</figcaption></figure></div>
+    <h2>Flagged</h2><ul><li>The class price, $50, came from the mock-up and wasn’t confirmed.</li><li>One tap on a swap picture pays the difference right away, as in the mock-up.</li><li>A neighbor can’t cancel a paid plate just because they changed their mind.</li></ul>
+  </details>
+</div></body></html>

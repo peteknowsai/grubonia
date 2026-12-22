@@ -5,7 +5,7 @@ import * as cook from '/kitchen.js';
 import * as rider from '/ride.js';
 import { hour } from '/lib.js';
 
-const CART = 'grubonia.plate', $ = s => document.querySelector(s);
+const CART = 'grubonia.plate', WHO = 'grubonia.who', $ = s => document.querySelector(s);
 const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', key: crypto.randomUUID() });
 const readCart = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.menus && c.key ? c : freshCart(); } catch { return freshCart(); } };
 const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: {}, startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
@@ -70,9 +70,10 @@ function typed() {
   const changed = all.filter(([, value, checked, was, wasChecked]) => value !== was || checked !== wasChecked);
   return () => { for (const [q, value, checked] of changed) { const e = $(q); if (e) { if (/radio|checkbox/.test(e.type)) e.checked = checked; else e.value = value; } } };
 }
-const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.getAttribute('form') ? `[form="${el.getAttribute('form')}"]` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
+const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `${el.form?.dataset.form ? `[data-form="${el.form.dataset.form}"] ` : ''}[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.getAttribute('form') ? `[form="${el.getAttribute('form')}"]` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
 /** Draws the screen if it changed, keeping the keyboard where it was. */
 function draw() {
+  if (!S.broken && (!S.town || (DATA[place().a] && !S.data))) return; // still loading
   const next = String(view());
   if (next === shown) return;
   const had = document.activeElement, key = keyOf(had), putBack = typed();
@@ -99,8 +100,8 @@ async function load(quiet) {
     if (mine !== visit) return false;
     if (e.status === 401) { go('/sign-in?to=' + encodeURIComponent(location.pathname), true); return false; }
     if (e.status === 403 && a === 'kitchen') { go('/cooks', true); return false; }
-    if (quiet) return false;
-    S.broken = e.message;
+    if (quiet && e.status !== 403) return false;
+    S.data = null; S.broken = e.message;
   }
   trimCart();
   draw();
@@ -128,19 +129,21 @@ function go(to, swap) {
 }
 addEventListener('popstate', () => { Object.assign(S, { q: 1, oops: '', copied: null, open: null, data: null }); show(); });
 
+let submitted = '';
 /** Runs one action at a time, shows what went wrong, and refreshes. */
 async function act(job, form = '') {
   if (S.busy) return;
   const at = location.pathname, key = keyOf(document.activeElement);
   let wrong = '';
+  const from = submitted; submitted = '';
   S.busy = true; S.oops = ''; draw();
-  try { await job(); sent = form; } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; wrong = e.field; }
+  try { await job(); sent = form; } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; wrong = e.field; if (e.status === 409) await ask('town').catch(() => {}); }
   S.busy = false;
   if (DATA[place().a]) { const words = S.oops; await load(true); S.oops ||= words; }
   trimCart(); draw();
   sent = '';
   if (at !== location.pathname) return;
-  const bad = wrong && $(`#view [name="${wrong}"]`);
+  const bad = wrong && $(`#view [data-form="${from}"] [name="${wrong}"]`);
   if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'oops'); bad.focus({ preventScroll: true }); }
   else if (S.oops || document.activeElement === document.body) refocus(key);
   if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
@@ -148,9 +151,9 @@ async function act(job, form = '') {
 
 // ---- Buttons ----
 
-const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0) S.cart.menus[d.id] ??= d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
+const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0 && !eat.cartLines(S).some(l => l.d === d)) S.cart.menus[d.id] = d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
 /** Exactly what's on the screen when Pay is pressed. If a cook changes it meanwhile, the server says so and nobody's charged. */
-const onScreen = () => ({ key: S.cart.key, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: S.cart.menus[l.d.id], style: l.style, qty: l.qty })) });
+const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: S.cart.menus[l.d.id], style: l.style, qty: l.qty })) });
 async function pay(body) {
   let r;
   try { r = await ask('order', body); }
@@ -178,7 +181,7 @@ const DO = {
   swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, menu: +d.menu, style: d.style })),
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
-  signOut: () => act(async () => { await ask('sign-out', {}); S.cart = freshCart(); S.form = {}; saveCart(); }),
+  signOut: () => act(async () => { await ask('sign-out', {}); newPerson(); S.cart = freshCart(); S.form = {}; saveCart(); }),
   again: () => { S.broken = ''; show(); },
   startMin: d => { S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
   applied: () => act(() => ask('kitchen/applied', {})),
@@ -194,8 +197,8 @@ const DO = {
     draw();
   },
   shop: (d, el) => act(() => ask('kitchen/shop', { item: +d.i, got: el.checked })),
-  pack: (d, el) => act(() => ask('kitchen/pack', { order: +d.order, packed: el.checked })),
-  handed: d => act(() => ask('kitchen/handed', { order: +d.order, undo: !!d.undo })),
+  pack: (d, el) => act(() => ask('kitchen/pack', { line: +d.line, packed: el.checked })),
+  handed: d => act(() => ask('kitchen/handed', { line: +d.line, undo: !!d.undo })),
   take: () => act(() => ask('ride/take', {})),
   got: d => act(() => ask('ride/got', { cook: d.cook })),
   done: d => act(() => ask('ride/done', { order: +d.order, undo: !!d.undo, onTime: !!d.ontime })),
@@ -203,13 +206,13 @@ const DO = {
   print: () => print(),
   clock: () => act(() => ask('desk/clock', { to: 'next' })),
   scene: d => act(async () => { await ask('desk/start', { scene: d.scene }); S.cart = freshCart(); saveCart(); }),
-  be: d => act(async () => { await ask('desk/be', { user: +d.user }); S.cart = freshCart(); S.form = {}; saveCart(); S.town = null; S.busy = false; await go(d.to); }),
+  be: d => act(async () => { await ask('desk/be', { user: +d.user }); newPerson(); S.cart = freshCart(); S.form = {}; saveCart(); S.town = null; S.busy = false; await go(d.to); }),
 };
 const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d => d.id === key.split(':')[0]); say(d ? `${n} ${d.short} on your plate` : ''); };
 
 const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
 const FORMS = {
-  signIn: f => act(async () => { await ask('sign-in', f); S.form = {}; S.busy = false; await go(next()); }),
+  signIn: f => act(async () => { await ask('sign-in', f); newPerson(); S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
     const body = onScreen();
     return act(async () => {
@@ -252,7 +255,7 @@ document.addEventListener('click', e => {
   if (b.dataset.do && looking(b.dataset.do)) { if (b.type === 'checkbox') b.checked = !b.checked; return justLooking(); }
   if (b.dataset.do) DO[b.dataset.do](b.dataset, b);
 });
-document.addEventListener('submit', e => { e.preventDefault(); const name = e.target.dataset.form; if (name && looking(name)) return justLooking(); if (name) FORMS[name](Object.fromEntries(new FormData(e.target))); });
+document.addEventListener('submit', e => { e.preventDefault(); const name = e.target.dataset.form; if (name && looking(name)) return justLooking(); submitted = name ?? ''; if (name) FORMS[name](Object.fromEntries(new FormData(e.target))); });
 
 // ---- Dragging a sticker onto the plate ----
 
@@ -279,6 +282,9 @@ setInterval(() => {
   if (document.hidden || S.busy || grab || S.broken || typing()) return;
   if (['', 'dish', 'plate', 'track', 'ride'].includes(a) || (a === 'kitchen' && b !== 'papers')) load(true);
 }, 4000);
+// Someone signed in or out in another tab: nothing of the last person's stays on this one.
+const newPerson = () => { try { localStorage.setItem(WHO, crypto.randomUUID()); } catch { /* private window */ } };
+addEventListener('storage', e => { if (e.key === WHO) { $('#view').textContent = shown = ''; S.data = null; S.form = {}; S.broken = ''; show(); } });
 addEventListener('storage', e => { if (e.key === CART) { S.cart = readCart(); if (S.town) draw(); } });
 
 show();

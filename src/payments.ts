@@ -130,6 +130,9 @@ export class StripePayments implements Payments {
   async refund(c: Charge, key: string, amount: number) {
     // Stripe forgets repeat keys after a day, so look before sending one again.
     const sent = await this.#call('GET', '/v1/refunds', { payment_intent: c.ref, limit: 100 }, { account: c.account });
-    if (!sent.data.some((r: Json) => r.metadata?.key === key)) await this.#call('POST', '/v1/refunds', { payment_intent: c.ref, amount, metadata: { key } }, { account: c.account, key });
+    const mine = sent.data.filter((r: Json) => r.metadata?.key === key), bad = (r: Json) => r.status === 'failed' || r.status === 'canceled';
+    if (mine.some((r: Json) => !bad(r))) return;
+    // A refund that failed needs a fresh key, or Stripe repeats the failure.
+    if (bad(await this.#call('POST', '/v1/refunds', { payment_intent: c.ref, amount, metadata: { key } }, { account: c.account, key: mine.length ? `${key}:${mine.length}` : key }))) throw new Error('Stripe could not refund that yet');
   }
 }

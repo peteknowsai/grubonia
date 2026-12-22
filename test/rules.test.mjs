@@ -94,6 +94,9 @@ test('Stripe adapter: a lost answer never makes a new hold, and an old refund is
   const done = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', metadata: { key: 'refund:9' } }] }] });
   await done.pay.refund({ ...CHARGE, ref: 'pi_1' }, 'refund:9', 1500);
   assert.ok(!done.sent.some(s => s.key === 'POST /v1/refunds'));
+  const failed = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', status: 'failed', metadata: { key: 'refund:9' } }] }] });
+  await failed.pay.refund({ ...CHARGE, ref: 'pi_1' }, 'refund:9', 1500);
+  assert.equal(failed.sent.at(-1).idem, 'refund:9:1', 'a refund that failed is sent again, with a fresh key');
 });
 test('Stripe adapter: a cook who comes back gets the account they started, not a second one', async () => {
   const a = fakeStripe(), first = await a.pay.openAccount('lupe', 'Lupe Archuleta', 'http://localhost/kitchen/papers');

@@ -61,7 +61,7 @@ test('requests from another site, bad input and guessed passwords are refused', 
   const ada = await as('Ada');
   assert.equal((await ada.raw('me', { address: 'x' }, { origin: 'http://evil.example' })).status, 403);
   assert.equal((await ada.raw('me', { address: 'x' }, { 'content-type': 'text/plain' })).status, 403);
-  for (const qty of [0, -1, 1.5, '2', 1e9]) assert.equal((await ada.raw('order', { key: 'k'.repeat(12), items: [{ cook: 'lupe', qty }], way: 'bike', slot: '6:00', total: 1500 })).status, 400);
+  for (const qty of [0, -1, 1.5, '2', 1e9]) assert.equal((await ada.raw('order', { key: 'k'.repeat(12), night: '2027-06-06', items: [{ cook: 'lupe', menu: 1, qty }], way: 'bike', slot: '6:00', total: 1500 })).status, 400);
   assert.equal((await ada.raw('me', { card: '4242424242424242' })).status, 400, 'card numbers are never accepted');
   const p = app.person();
   assert.equal((await p.raw('sign-up', { name: 'Real Person', phone: '970-222-3333', password: 'long-enough', address: '1 Main' })).status, 400, 'only 555-01 numbers');

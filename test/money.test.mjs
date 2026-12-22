@@ -72,12 +72,14 @@ test('a cook who changes the dish or the price gets a new menu: an old plate is 
     await ben.ok('kitchen/open', {});
   };
   await change('Shrimp bisque', 17);
-  const pay = (menu, total) => ada.raw('order', { key: crypto.randomUUID(), way: 'bike', slot: '6:00', total, items: [{ cook: 'ben', menu, style: 'classic', qty: 1 }] });
+  const pay = (menu, total) => ada.raw('order', { key: crypto.randomUUID(), night: '2027-06-06', way: 'bike', slot: '6:00', total, items: [{ cook: 'ben', menu, style: 'classic', qty: 1 }] });
   assert.equal((await pay(had, 1700)).status, 409, 'same price, different dish');
   await change('Shrimp bisque', 59);
   assert.equal((await pay(had, 5900)).status, 409, 'different price');
   const now = dish(await ada.ok('town'), 'ben');
   assert.deepEqual([now.price, now.sold, now.sticker], [5900, 0, null], 'the old picture doesn’t follow the new dish');
+  const mixed = await ada.raw('order', { key: crypto.randomUUID(), night: '2027-06-06', way: 'bike', slot: '6:00', total: 11800, items: [now.menu, had].map(menu => ({ cook: 'ben', menu, style: 'classic', qty: 1 })) });
+  assert.equal(mixed.status, 409, 'one current plate can’t carry an old one along');
   assert.equal((await pay(now.menu, 5900)).status, 'paid');
   assert.ok((await alertOfAnyone()).some(l => l.short === 'Ramen'), 'people asked about the ramen still see ramen');
   await books();
@@ -89,7 +91,7 @@ test('dinner that never came is money back at midnight; a pickup left on the por
   const { order } = await ada.order({ lupe: 1, eleni: 1 }, { way: 'pickup' });
   await until(desk, '2027-06-06', 17, 20);
   for (const f of [160, 0, 0, 150]) await lupe.ok('kitchen/step', { step: (await lupe.ok('kitchen')).menu.steps, f });
-  await lupe.ok('kitchen/pack', { order });
+  await lupe.ok('kitchen/pack', { line: (await lupe.ok('kitchen')).menu.orders.find(o => o.id === order).line });
   await until(desk, '2027-06-07', 9);
   const a = await books(), A = row(a, 'Ada');
   assert.deepEqual([A.charged, A.back, A.plates], [3300, 1800, 1500]);
@@ -110,6 +112,25 @@ test('money back after a move can’t leave a cook on with too few plates', asyn
   const last = names.at(-1);
   assert.equal((await (await as(last.name)).raw('money-back-moved', { order: last.id })).status, 409, 'not once cooks are counted');
   await books();
+});
+
+test('a pay page left open while dinner moves a month doesn’t buy the new month', async () => {
+  await desk.ok('desk/start', { scene: 'quiet' });
+  const ada = await withCard('Ada'), { town } = await ada.ok('town');
+  await next(desk);
+  assert.equal((await ada.order({ lupe: 1 }, { night: town.night.date })).status, 409);
+  assert.equal((await ada.order({ lupe: 1 })).status, 'paid');
+  await books();
+});
+
+test('papers have to cover every dinner a cook is on, not just the next one', async () => {
+  const lupe = await as('Lupe'), ben = await as('Ben');
+  await next(desk, 2); // Ben is off June and opens July
+  await ben.ok('kitchen/open', {});
+  assert.equal((await ben.raw('kitchen/number', { number: 'SAMPLE-0005', day: '2026-06-20' })).status, 400);
+  await lupe.ok('kitchen/number', { number: 'SAMPLE-0001', day: '2026-06-20' }); // good through June 6, and she isn't on July
+  await until(desk, '2027-06-07', 9);
+  assert.equal((await lupe.raw('kitchen/open', {})).status, 409);
 });
 
 test('a registration that runs out before the new night takes the cook off, with money back', async () => {
