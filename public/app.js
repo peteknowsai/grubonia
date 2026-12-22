@@ -6,22 +6,30 @@ import * as rider from '/ride.js';
 import { hour } from '/lib.js';
 
 const CART = 'grubonia.plate', WHO = 'grubonia.who', $ = s => document.querySelector(s);
-const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', key: crypto.randomUUID() });
+const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', night: '', key: crypto.randomUUID() });
 const readCart = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.menus && c.key ? c : freshCart(); } catch { return freshCart(); } };
 const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: {}, startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)); } catch { /* private window: the plate lasts until the tab closes */ } };
 
 // ---- Talking to the server ----
 
+let era = 0; // goes up when someone else signs in, so a late answer to the last person is ignored
 async function ask(path, body) {
-  let res;
-  try { res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); }
+  const mine = era;
+  let res, out;
+  // An answer cut off halfway says nothing about what happened, so it counts as no answer.
+  try { res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-who': String(S.town?.me?.id ?? '') }, body: JSON.stringify(body) } : {}); out = await res.json(); }
   catch { throw Object.assign(new Error('We lost the connection. Try again.'), { offline: true }); }
-  const out = await res.json().catch(() => ({ error: 'Something went wrong on our side. Try again.' }));
-  if (out.town) S.town = out.town;
+  if (out.town && mine === era) {
+    if (S.town?.me && S.town.me.id !== out.town.me?.id) forget();
+    S.town = out.town;
+  }
   if (!res.ok) throw Object.assign(new Error(out.error), { status: res.status, ...out });
   return out;
 }
+
+/** Clears what the last person typed and saw. */
+function forget() { $('#view').textContent = shown = ''; S.form = {}; }
 
 // ---- Screens ----
 
@@ -117,7 +125,11 @@ function trimCart() {
     if (n < S.cart.items[k]) { const d = S.town.dishes.find(d => d.id === id); changed = n ? `Only ${n} left from ${d.cook}.` : d && eat.canAdd(d, S.town.night) && d.menu !== S.cart.menus[id] ? `${d.cook} changed the menu, so we cleared that off your plate.` : `${d ? `${d.short} from ${d.cook}` : 'That dish'} is gone, so we took it off your plate.`; }
     if (n > 0) { S.cart.items[k] = n; left[id] -= n; } else delete S.cart.items[k];
   }
-  if (changed) { if (!S.town.night.closed) S.oops = changed; saveCart(); }
+  const { date, day, closed } = S.town.night, moved = S.cart.night !== date;
+  if (moved && S.cart.night && Object.keys(S.cart.items).length) changed += `${changed && ' '}Dinner’s ${day} now.`;
+  S.cart.night = date;
+  if (changed && !closed) S.oops = [S.oops, changed].filter(Boolean).join(' ');
+  if (changed || moved) saveCart();
 }
 async function show() {
   if (await load()) { scrollTo(0, 0); const h = $('#view h1, #view h2'); if (h && shown.length && show.moved) { h.tabIndex = -1; h.style.outline = 'none'; h.focus({ preventScroll: true }); } show.moved = true; }
@@ -153,11 +165,13 @@ async function act(job, form = '') {
 
 const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0 && !eat.cartLines(S).some(l => l.d === d)) S.cart.menus[d.id] = d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
 /** Exactly what's on the screen when Pay is pressed. If a cook changes it meanwhile, the server says so and nobody's charged. */
-const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: S.cart.menus[l.d.id], style: l.style, qty: l.qty })) });
+const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: l.d.menu, style: l.style, qty: l.qty })) });
 async function pay(body) {
   let r;
-  try { r = await ask('order', body); }
+  // No answer? Ask again with the same key, which finds the first try instead of paying twice.
+  try { r = await ask('order', body).catch(e => { if (e.offline) return ask('order', body); throw e; }); }
   catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); throw e; }
+  if (r.status === 'paying') throw new Error('Still going through. Press Pay again. You won’t be charged twice.');
   if (r.status !== 'paid') {
     // The old key belongs to the failed try. A new one lets them try again.
     S.cart.key = crypto.randomUUID(); saveCart();
@@ -212,12 +226,14 @@ const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d
 
 const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
 const FORMS = {
-  signIn: f => act(async () => { await ask('sign-in', f); newPerson(); S.form = {}; S.busy = false; await go(next()); }),
+  signIn: f => act(async () => { const was = S.town.me?.id; await ask('sign-in', f); newPerson(); if (was && was !== S.town.me.id) { S.cart = freshCart(); saveCart(); } S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
-    const body = onScreen();
+    const body = onScreen(), mine = era, still = () => { if (mine !== era) throw new Error('Someone else is signed in here now. Take another look.'); };
     return act(async () => {
       if (!S.town.me) await ask('sign-up', f);
+      still();
       await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card });
+      still();
       await pay(body);
     });
   },
@@ -283,8 +299,8 @@ setInterval(() => {
   if (['', 'dish', 'plate', 'track', 'ride'].includes(a) || (a === 'kitchen' && b !== 'papers')) load(true);
 }, 4000);
 // Someone signed in or out in another tab: nothing of the last person's stays on this one.
-const newPerson = () => { try { localStorage.setItem(WHO, crypto.randomUUID()); } catch { /* private window */ } };
-addEventListener('storage', e => { if (e.key === WHO) { $('#view').textContent = shown = ''; S.data = null; S.form = {}; S.broken = ''; show(); } });
-addEventListener('storage', e => { if (e.key === CART) { S.cart = readCart(); if (S.town) draw(); } });
+const newPerson = () => { era++; try { localStorage.setItem(WHO, crypto.randomUUID()); } catch { /* private window */ } };
+addEventListener('storage', e => { if (e.key === WHO) { era++; forget(); S.town = S.data = null; S.broken = ''; show(); } });
+addEventListener('storage', e => { if (e.key === CART) { S.cart = { ...readCart(), night: S.cart.night }; if (S.town) { draw(); load(true); } } });
 
 show();

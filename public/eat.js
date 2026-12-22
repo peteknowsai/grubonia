@@ -71,11 +71,11 @@ ${me?.card && html`<div class="row" style="align-items:center"><span class="smal
 }
 
 export function pay(S) {
-  const { town: { me, cards, pay: kind }, cart } = S, bike = cart.way === 'bike';
+  const { town: { me, cards, pay: kind, night: n }, cart } = S, bike = cart.way === 'bike';
   if (!cartLines(S).length) return plate(S);
   const usable = Object.entries(cards).filter(([k]) => kind === 'pretend' || k.startsWith('pm_card_'));
   const picked = S.form.card ?? usable.find(([, v]) => v.endsWith(', ' + me?.card))?.[0] ?? usable[0][0];
-  return html`${head('/plate', 'My plate')}<main class="app"><form class="gap" id="pay" data-form="pay">${oops(S.oops)}<h1>${bike ? 'Where’s dinner going?' : 'Who’s picking up?'}</h1>${!me && html`<a class="link" href="/sign-in?to=/pay" style="margin-top:6px">I’ve ordered before</a>`}
+  return html`${head('/plate', 'My plate')}<main class="app"><form class="gap" id="pay" data-form="pay">${oops(S.oops)}<h1>${bike ? 'Where’s dinner going?' : 'Who’s picking up?'}</h1><p>${n.day}, ${cart.slot}</p>${!me && html`<a class="link" href="/sign-in?to=/pay" style="margin-top:6px">I’ve ordered before</a>`}
 ${!me && html`${field('Your name', 'name', { value: S.form.name, max: 30, auto: 'given-name' })}`}
 ${(bike || !me) && field(bike ? 'Your porch' : 'Your address', 'address', { value: S.form.address ?? me?.address, max: 120, auto: 'street-address', holder: '100 Sample Street' })}
 ${!me && html`${field('Phone', 'phone', { type: 'tel', value: S.form.phone, max: 20, auto: 'tel', holder: '970-555-0123', hint: 'Practice run: use a made-up 555‑01 number.' })}${field('Password', 'password', { type: 'password', max: 200, auto: 'new-password', hint: 'Eight letters or more, to follow your dinner.' })}`}

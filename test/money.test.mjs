@@ -264,6 +264,27 @@ test('cutoff during a swap: nobody loses a plate or a dollar', async () => {
   assert.ok([0, 1800].includes(A.plates)); assert.equal(A.charged - A.back, A.plates);
 });
 
+test('a payment that finishes after dinner is over goes back', async () => {
+  const ada = await withCard('Ada');
+  const [r] = await Promise.all([ada.order({ lupe: 1, eleni: 1, marisol: 1 }), new Promise(ok => setTimeout(ok, 60)).then(() => until(desk, '2027-06-07', 9))]);
+  assert.ok(['paid', 409].includes(r.status), String(r.status));
+  const a = row(await books(), 'Ada');
+  assert.deepEqual([a?.plates ?? 0, (a?.charged ?? 0) - (a?.back ?? 0)], [0, 0]);
+});
+
+test('a screen drawn for one person can’t spend another’s money or change their address', async () => {
+  const priya = await withCard('Priya'), { town } = await priya.ok('town'), ada = (await (await as('Ada')).ok('town')).town.me.id, old = { 'x-who': String(ada) };
+  const order = { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', total: 1500, items: [{ cook: 'lupe', menu: dish({ town }, 'lupe').menu, style: 'classic', qty: 1 }] };
+  const before = row(await books(), 'Priya').charged;
+  for (const [path, body] of [['me', { address: '100 Sample Street' }], ['order', order], ['sign-up', {}]]) {
+    const r = await priya.raw(path, body, old);
+    assert.equal(r.status, 409); assert.match(r.error, /signed in as Priya now/);
+  }
+  assert.equal(row(await books(), 'Priya').charged, before);
+  assert.equal((await priya.ok('town')).town.me.address, town.me.address);
+  assert.equal((await priya.raw('order', order, { 'x-who': String(town.me.id) })).status, 'paid');
+});
+
 test('a restart in the middle of paying leaves nobody charged for nothing', async () => {
   // Cut off at different moments: while holding, between holds, while taking, just after.
   const ends = await Promise.all([20, 60, 105, 150, 230].map(async (ms, i) => {

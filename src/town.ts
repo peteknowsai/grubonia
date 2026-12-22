@@ -220,11 +220,11 @@ export class Town extends DurableObject<Env> {
     this.#work.set(name, p);
     await p;
   }
-  /** A paid line joins its menu, or gets asked if the cook dropped out while it was being paid. */
+  /** A paid line joins its menu, gets asked if the cook dropped out while it was being paid, or goes back if dinner's already over. */
   #land(l: Row) {
-    const off = this.one('SELECT status FROM menus WHERE id=?', l.menu_id)!.status === 'off';
-    this.all('UPDATE lines SET status=? WHERE id=?', off ? 'asking' : 'paid', l.id);
-    this.flip(l.menu_id);
+    const m = this.one('SELECT m.status, n.done FROM menus m JOIN nights n ON n.id=m.night_id WHERE m.id=?', l.menu_id)!;
+    this.all('UPDATE lines SET status=? WHERE id=?', m.status === 'off' ? 'asking' : 'paid', l.id);
+    if (m.done) this.refundLine(l.id, 'never came'); else this.flip(l.menu_id);
   }
   #charge(p: Row): Charge { return { key: p.key, account: p.account, amount: p.amount, customer: p.customer, card: p.card, group: String(p.order_id), ref: p.ref }; }
 
@@ -407,8 +407,8 @@ export class Town extends DurableObject<Env> {
     });
     const waiting = this.#waiting();
     const held = bank ? await this.bank().held() : 0;
-    // Money at the bank that no cook here knows about, or an alert left open after closing, is a mistake too.
-    const stray = bank?.some(b => b.taken && !cooks.some(c => c.account === b.account)), stuck = this.one("SELECT 1 FROM lines l JOIN menus m ON m.id=l.menu_id JOIN nights n ON n.id=m.night_id WHERE n.closed=1 AND l.status='asking'");
+    // Money at the bank that no cook here knows about, an alert left open after closing, or a plate nobody got is a mistake too.
+    const stray = bank?.some(b => b.taken && !cooks.some(c => c.account === b.account)), stuck = this.one("SELECT 1 FROM lines l JOIN menus m ON m.id=l.menu_id JOIN nights n ON n.id=m.night_id WHERE (n.closed=1 AND l.status='asking') OR (n.done=1 AND l.status='paid' AND l.done_at IS NULL)");
     const ok = !waiting && !held && !stray && !stuck && neighbors.every(n => n.charged - n.back === n.plates) && cooks.every(c => c.bank !== false && c.charged - c.back === c.plates);
     return { ok, waiting, held, neighbors, cooks };
   }

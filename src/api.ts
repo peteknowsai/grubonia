@@ -84,7 +84,7 @@ function town(t: Town, me?: Row) {
   return {
     now: t.now(), night: nightView(n), dishes: dishes(t, n.id), pay: t.pay.kind, cards: PRETEND_CARDS,
     me: me ? {
-      name: first(me.name), address: me.address, card: me.card_name, rider: !!me.rider, cook: cook ?? null,
+      id: me.id, name: first(me.name), address: me.address, card: me.card_name, rider: !!me.rider, cook: cook ?? null,
       plate: !!t.one("SELECT 1 FROM orders o JOIN lines l ON l.order_id=o.id WHERE o.user_id=? AND o.night_id=? AND l.status IN ('paid','asking','answering')", me.id, n.id),
       asked: t.all("SELECT c.cook FROM lines l JOIN orders o ON o.id=l.order_id JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id WHERE o.user_id=? AND l.status='asking'", me.id).map(r => r.cook),
     } : null,
@@ -399,6 +399,9 @@ export async function handle(t: Town, req: Request): Promise<Response> {
         out = await f({ t, me, body, path, url });
       }
     } else if (req.method === 'POST') {
+      // The screen says who it was drawn for. If someone else signed in since, on another tab, nothing happens in their name.
+      const who = req.headers.get('x-who');
+      if (me && who !== null && who !== String(me.id) && name !== 'sign-in' && name !== 'sign-out') throw new Oops(`You’re signed in as ${first(me.name)} now. Take another look.`);
       if (name === 'sign-up' || name === 'sign-in') {
         const from = req.headers.get('cf-connecting-ip') ?? '';
         me = name === 'sign-up' ? await signUp(t, body, from) : await checkPassword(t, body, from);

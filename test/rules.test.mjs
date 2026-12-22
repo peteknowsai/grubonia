@@ -53,7 +53,7 @@ function fakeStripe(answers = {}) {
     const path = url.replace('https://api.stripe.com', ''), key = `${o.method} ${path.split('?')[0]}`;
     sent.push({ key, account: o.headers['stripe-account'], idem: o.headers['idempotency-key'], body: o.body ?? '' });
     const base = { 'POST /v1/payment_methods': { id: 'pm_copy' }, 'POST /v1/payment_intents': { id: 'pi_1', status: 'requires_capture' }, 'POST /v1/payment_intents/pi_1/capture': { id: 'pi_1', status: 'succeeded', latest_charge: { balance_transaction: { fee: 74 } } },
-      'GET /v1/payment_intents/pi_1': { id: 'pi_1', status: 'requires_capture' }, 'POST /v1/payment_intents/pi_1/cancel': { id: 'pi_1', status: 'canceled' }, 'POST /v1/refunds': { id: 're_1' }, 'GET /v1/refunds': { data: [] }, 'GET /v1/payment_intents': { data: [] },
+      'GET /v1/payment_intents/pi_1': { id: 'pi_1', status: 'requires_capture' }, 'POST /v1/payment_intents/pi_1/cancel': { id: 'pi_1', status: 'canceled' }, 'POST /v1/refunds': { id: 're_1', status: 'succeeded' }, 'GET /v1/refunds': { data: [] }, 'GET /v1/payment_intents': { data: [] },
       'POST /v2/core/accounts': { id: 'acct_new' }, 'POST /v2/core/account_links': { url: 'https://connect.stripe.com/x' } };
     const [status, body] = answers[key] ?? [200, { livemode: false, ...base[key] }];
     return new Response(JSON.stringify(body), { status });
@@ -91,12 +91,28 @@ test('Stripe adapter: a lost answer never makes a new hold, and an old refund is
   const stray = fakeStripe({ 'GET /v1/payment_intents': [200, { data: [{ id: 'pi_1', metadata: { key: CHARGE.key } }] }] });
   await stray.pay.undo(CHARGE);
   assert.equal(stray.sent.at(-1).key, 'POST /v1/payment_intents/pi_1/cancel');
-  const done = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', metadata: { key: 'refund:9' } }] }] });
+  const done = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', status: 'succeeded', metadata: { key: 'refund:9' } }] }] });
   await done.pay.refund({ ...CHARGE, ref: 'pi_1' }, 'refund:9', 1500);
   assert.ok(!done.sent.some(s => s.key === 'POST /v1/refunds'));
   const failed = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', status: 'failed', metadata: { key: 'refund:9' } }] }] });
   await failed.pay.refund({ ...CHARGE, ref: 'pi_1' }, 'refund:9', 1500);
   assert.equal(failed.sent.at(-1).idem, 'refund:9:1', 'a refund that failed is sent again, with a fresh key');
+});
+test('Stripe adapter: money isn’t called returned until Stripe says it is', async () => {
+  const TAKEN = [200, { id: 'pi_1', status: 'succeeded', latest_charge: { balance_transaction: { fee: 74 } } }], paid = { ...CHARGE, ref: 'pi_1' };
+  for (const status of ['pending', 'requires_action', 'failed', 'canceled']) {
+    const s = fakeStripe({ 'GET /v1/payment_intents/pi_1': TAKEN, 'POST /v1/refunds': [200, { id: 're_1', status }] });
+    await assert.rejects(s.pay.undo(paid), new RegExp(status), 'undoing a failed checkout');
+    await assert.rejects(s.pay.refund(paid, 'refund:9', 1500), new RegExp(status), 'an ordinary refund');
+  }
+  const waiting = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', status: 'pending', metadata: { key: 'refund:9' } }] }] });
+  await assert.rejects(waiting.pay.refund(paid, 'refund:9', 1500), /pending/);
+  assert.ok(!waiting.sent.some(s => s.key === 'POST /v1/refunds'), 'one on its way isn’t sent twice');
+  const again = fakeStripe({ 'GET /v1/payment_intents/pi_1': TAKEN, 'GET /v1/refunds': [200, { data: [{ id: 're_1', status: 'failed', metadata: { key: CHARGE.key + ':undo' } }] }] });
+  assert.deepEqual(await again.pay.undo(paid), { taken: true, fee: 74 });
+  assert.equal(again.sent.at(-1).idem, CHARGE.key + ':undo:1');
+  const stuck = fakeStripe({ 'POST /v1/payment_intents/pi_1/cancel': [200, { id: 'pi_1', status: 'processing' }] });
+  await assert.rejects(stuck.pay.undo(paid), /not let go/);
 });
 test('Stripe adapter: a cook who comes back gets the account they started, not a second one', async () => {
   const a = fakeStripe(), first = await a.pay.openAccount('lupe', 'Lupe Archuleta', 'http://localhost/kitchen/papers');

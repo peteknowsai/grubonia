@@ -114,8 +114,9 @@ export class StripePayments implements Payments {
     return { fee: pi.latest_charge?.balance_transaction?.fee ?? 0 };
   }
   async #release(c: Charge, pi: Json) {
-    if (pi.status === 'succeeded') await this.#call('POST', '/v1/refunds', { payment_intent: pi.id }, { account: c.account, key: c.key + ':undo' }).catch(e => { if (e.code !== 'charge_already_refunded') throw e; });
-    else if (pi.status !== 'canceled') await this.#call('POST', `/v1/payment_intents/${pi.id}/cancel`, {}, { account: c.account, key: c.key + ':cancel' });
+    if (pi.status === 'succeeded') await this.refund({ ...c, ref: pi.id }, c.key + ':undo', c.amount);
+    // No repeat key: canceling twice does nothing, and a key would only repeat an old error.
+    else if (pi.status !== 'canceled' && (await this.#call('POST', `/v1/payment_intents/${pi.id}/cancel`, {}, { account: c.account })).status !== 'canceled') throw new Error('Stripe has not let go of that hold yet');
   }
   async undo(c: Charge) {
     const none = { taken: false, fee: 0 };
@@ -130,9 +131,11 @@ export class StripePayments implements Payments {
   async refund(c: Charge, key: string, amount: number) {
     // Stripe forgets repeat keys after a day, so look before sending one again.
     const sent = await this.#call('GET', '/v1/refunds', { payment_intent: c.ref, limit: 100 }, { account: c.account });
-    const mine = sent.data.filter((r: Json) => r.metadata?.key === key), bad = (r: Json) => r.status === 'failed' || r.status === 'canceled';
-    if (mine.some((r: Json) => !bad(r))) return;
-    // A refund that failed needs a fresh key, or Stripe repeats the failure.
-    if (bad(await this.#call('POST', '/v1/refunds', { payment_intent: c.ref, amount, metadata: { key } }, { account: c.account, key: mine.length ? `${key}:${mine.length}` : key }))) throw new Error('Stripe could not refund that yet');
+    const mine = sent.data.filter((r: Json) => r.metadata?.key === key);
+    // One that's still on its way is waited for, not sent again. One that failed is sent again with a fresh key, or Stripe repeats the failure.
+    const r = mine.find((r: Json) => r.status !== 'failed' && r.status !== 'canceled')
+      ?? await this.#call('POST', '/v1/refunds', { payment_intent: c.ref, amount, metadata: { key } }, { account: c.account, key: mine.length ? `${key}:${mine.length}` : key });
+    // shortcut: a bank can still send back a refund that succeeded, days later. Listen for Stripe's refund.failed before using real money.
+    if (r.status !== 'succeeded') throw new Error(`Stripe says that refund is ${r.status}`);
   }
 }

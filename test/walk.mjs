@@ -148,6 +148,34 @@ const WALKS = {
     await p.be('Remy', '/ride'); await p.getByRole('button', { name: 'I’ll ride' }).tap(); await until(app.desk, '2027-06-05', 9); await p.goto('/ride'); await p.see('101 Sample Street');
     await q.goto('/'); await q.getByRole('button', { name: /Sign out/ }).click(); await p.waitForFunction(() => !document.body.textContent.includes('Sample Street')); await p.see('Good to see you.');
   },
+  async 'two tabs and a bad connection'(app) {
+    const p = await browser(app, PHONE), q = await p.context().newPage(), ben = await app.person().be('Ben'); q.setDefaultTimeout(8000);
+    const paid = async name => (await app.desk.ok('desk')).audit.neighbors.find(n => n.name.startsWith(name))?.charged ?? 0, press = () => p.locator('.dock .btn').tap();
+    // The answer to Pay is cut off after the money moved. It's found, not paid again.
+    await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay');
+    let cuts = 1;
+    await p.route('**/api/order', async r => { const a = await r.fetch(); await (cuts-- > 0 ? r.fulfill({ response: a, body: '{"order":' }) : r.fulfill({ response: a })); });
+    await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), 1500);
+    // Cut off twice: it says so, and pressing Pay again finds it.
+    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 2;
+    await press(); await p.see('We lost the connection. Press Pay again.'); await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), 3000);
+    await p.unroute('**/api/order');
+    // Ben changes his dish, and another tab adds the new one. This tab still shows ramen, so Pay here buys nothing.
+    await p.goto('/dish/ben'); await p.locator('[data-do=add]').tap(); await p.see('Ramen'); await p.route('**/api/town', r => r.fulfill({ status: 429, json: { error: 'Busy' } }));
+    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 17, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false }); await ben.ok('kitchen/open', {});
+    await q.goto('/dish/ben'); await q.locator('[data-do=add]').click(); await q.locator('#view').getByText('Shrimp bisque').first().waitFor();
+    await p.see('Ramen'); await press(); await p.see('Ben changed the menu');
+    assert.equal(await paid('Ada'), 3000); await p.unroute('**/api/town');
+    // Priya signs in on the other tab. Ada's address leaves this one, and Pay here isn't Priya's money.
+    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); assert.equal(await p.inputValue('[name=address]'), '100 Sample Street'); await p.fill('[name=address]', '100 Sample Street, back door');
+    const priya = await paid('Priya'), people = (await app.desk.ok('desk')).people;
+    await q.goto('/sign-in'); await q.fill('[name=phone]', people.find(u => u.name.startsWith('Priya')).phone); await q.fill('[name=password]', 'sample-dinner'); await q.locator('.dock .btn').click(); await q.waitForURL(u => u.pathname === '/');
+    await p.waitForFunction(() => !document.body.innerHTML.includes('100 Sample') && ![...document.querySelectorAll('input')].some(i => i.value.includes('100 Sample')));
+    assert.equal(await paid('Priya'), priya);
+    // The dinner moves a month while the pay page is open. A reload says so before anyone pays.
+    await app.desk.ok('desk/start', { scene: 'quiet' }); await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('Sunday, June 6');
+    await next(app.desk); await p.reload(); await p.see('Dinner’s Sunday, July 4 now.'); await p.see('Sunday, July 4, 6:00');
+  },
 };
 
 const only = process.argv[3], names = Object.keys(WALKS).filter(n => !only || n.includes(only));
