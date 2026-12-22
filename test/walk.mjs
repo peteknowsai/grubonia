@@ -1,0 +1,146 @@
+// Walks the real screens in Chrome as neighbors, cooks and the rider. Run with: npm run walk [folder for pictures]
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright-core';
+import { next, start, until } from './help.mjs';
+
+const out = process.argv[2] || '/tmp/grubonia-walk'; mkdirSync(out, { recursive: true });
+const chrome = await chromium.launch({ channel: 'chrome' }), problems = [];
+const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, DESK = { viewport: { width: 1280, height: 900 } };
+
+async function browser(app, size) {
+  const c = await chrome.newContext({ ...size, baseURL: app.site, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(); (app.open ??= []).push(c);
+  p.setDefaultTimeout(8000);
+  p.on('pageerror', e => problems.push(`${p.url()} ${e.message}`)).on('console', m => m.type() === 'error' && !/status of (4\d\d)/.test(m.text()) && problems.push(`${p.url()} ${m.text()}`));
+  p.on('request', r => { if (!r.url().startsWith(app.site) && !r.url().startsWith('blob:')) problems.push('left this Mac: ' + r.url()); });
+  p.be = async (name, to) => { const d = await app.desk.ok('desk'), u = d.people.find(x => x.name.startsWith(name)); await p.goto('/desk'); await p.click(`[data-do=be][data-user="${u.id}"]`); await p.waitForURL(u => !u.pathname.startsWith('/desk')); if (to) await p.goto(to); };
+  p.snap = async id => {
+    await p.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map(i => i.decode().catch(() => {}))); });
+    const wide = await p.evaluate(() => [document.documentElement.scrollWidth > innerWidth && 'page', ...[...document.querySelectorAll('#view :is(h1,h2,h3,p,button,a,span,b,input,label)')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > innerWidth + 1 || r.left < -1) && !e.closest('.table,.road,.scroll'); }).map(e => e.outerHTML.slice(0, 60))].filter(Boolean));
+    if (wide.length) problems.push(`${id} is wider than the screen: ${wide.slice(0, 3)}`);
+    const { w, h } = await p.evaluate(() => ({ w: innerWidth, h: document.documentElement.scrollHeight })), was = p.viewportSize();
+    // A tall window keeps the fixed button at the foot of the page, instead of across the middle of the picture.
+    await p.setViewportSize({ width: w, height: Math.max(was.height, h) }); await p.waitForTimeout(80);
+    await p.screenshot({ path: `${out}/${id}.png` }); await p.setViewportSize(was);
+  };
+  p.see = async words => { await p.locator('#view').getByText(words).first().waitFor(); };
+  return p;
+}
+async function touchDrag(p, from, to) {
+  const a = await p.locator(from).boundingBox(), b = await p.locator(to).boundingBox(), cdp = await p.context().newCDPSession(p);
+  const s = { x: a.x + a.width / 2, y: a.y + a.height / 2 }, e = { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [s] });
+  for (let i = 1; i <= 8; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: s.x + (e.x - s.x) * i / 8, y: s.y + (e.y - s.y) * i / 8 }] }); if (i === 6) await p.snapDrag?.(); }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+
+const WALKS = {
+  async 'a neighbor on a phone'(app) {
+    const p = await browser(app, PHONE);
+    await p.goto('/'); await p.see('A taste of your town.'); await p.snap('01-home-390');
+    await p.tap('.nextstep'); await p.see('Cooks go live at 20 plates.');
+    await p.goto('/plate'); await p.see('Drag dinner here'); await p.snap('02-plate-empty-390');
+    await p.goto('/dish/noi'); await p.getByRole('button', { name: 'Vegan' }).tap(); await p.see('Contains soy.'); await p.snap('03-dish-vegan-390');
+    await p.goto('/dish/ben'); await p.snap('04-dish-390'); await p.getByRole('button', { name: 'Add, $17' }).tap(); await p.waitForURL('**/plate');
+    p.snapDrag = async () => { assert.ok(await p.locator('.ghost').isVisible()); await p.screenshot({ path: `${out}/05-dragging-390.png` }); };
+    await touchDrag(p, '[data-drag=lupe]', '#plate'); await p.see('Pay $32'); await p.snap('06-plate-390');
+    p.snapDrag = null; await touchDrag(p, '[data-drag=eleni]', '.item >> nth=0'); await p.waitForTimeout(500); await p.see('Pay $32'); // dropped off the plate: not added
+    await p.tap('[data-do=pay]'); await p.see('Where’s dinner going?');
+    await p.fill('[name=name]', 'Vera Sample'); await p.fill('[name=address]', '140 Sample Street'); await p.fill('[name=phone]', '303-222-0150'); await p.fill('[name=password]', 'sample-dinner');
+    await p.tap('.dock button'); await p.locator('.oops').getByText('Use a made-up 555-01 number').waitFor(); assert.equal(await p.inputValue('[name=address]'), '140 Sample Street', 'the form keeps what was typed');
+    await p.fill('[name=phone]', '303-555-0150'); await p.getByText('Second cook fails').tap(); await p.snap('07-pay-390');
+    await p.tap('.dock button'); await p.see('You weren’t charged.'); await p.snap('08-card-failed-390');
+    await p.getByText('Works, 4242').tap(); await p.dblclick('.dock button'); await p.see('You’re in!'); await p.snap('09-in-390');
+    assert.equal((await app.desk.ok('desk')).audit.neighbors.find(n => n.name === 'Vera Sample').charged, 3200);
+    await next(app.desk); await p.see('deciding now.'); // the page catches up by itself
+    await p.snap('10-one-week-390');
+    await next(app.desk); await p.see('Ben’s not cooking this month.'); await p.snap('11-alert-390');
+    await p.goto('/'); await p.see('Ben’s not cooking. You choose.'); await p.tap('.dock a');
+    await p.tap('.swap [data-cook=eleni]'); await p.see('Gyros it is. $1 more, paid to Eleni.'); await p.snap('12-swapped-390');
+    await until(app.desk, '2027-06-04', 21); await p.see('Orders are closed.'); await p.snap('13-closed-390');
+    await p.goto('/plate'); await p.see('Orders are closed.'); await p.snap('14-plate-closed-390');
+    await p.goto('/nope'); await p.see('Nothing on this plate.'); await p.snap('15-lost-390');
+  },
+
+  async 'a new cook gets legal and opens'(app) {
+    const p = await browser(app, PHONE);
+    await p.goto('/cooks'); await p.fill('[name=dish]', 'Peach <b>cobbler</b>'); await p.fill('[name=name]', 'Opal Sample'); await p.getByRole('button', { name: 'Cook if you sell: fewer' }).tap(); await p.snap('20-cooks-390');
+    await p.getByText('See Lupe’s kitchen').tap(); await p.see('All set to sell.'); await p.snap('21-tour-papers-390'); await p.goBack(); await p.see('What do people'); assert.equal(await p.inputValue('[name=dish]'), 'Peach <b>cobbler</b>');
+    await p.tap('.dock button'); await p.see('Where do you cook'); await p.fill('[name=address]', '77 Sample Lane'); await p.fill('[name=phone]', '720-555-0177'); await p.fill('[name=password]', 'sample-dinner'); await p.snap('22-cooks-you-390');
+    await p.tap('.dock button'); await p.see('Let’s get you set.'); assert.equal(await p.locator('#view b b').count(), 0, 'typed HTML stays text'); await p.snap('23-papers-start-390');
+    await p.fill('[name=dish]', 'Peach cobbler'); await p.fill('[name=price]', '12'); await p.fill('[name=get]', 'One big square'); await p.fill('[name=ing]', 'Peaches, flour (wheat), butter (milk), bacon, sugar, salt'); await p.fill('[name=has]', 'Contains wheat and milk'); await p.fill('[name=county]', 'Delta'); await p.getByText('It has meat').tap(); await p.getByRole('button', { name: 'Save' }).tap();
+    await p.getByText('It covered time and temperature').waitFor(); await p.fill('[data-paper=class] [name=day]', '2027-05-02'); await p.getByText('It covered time and temperature').tap(); await p.snap('24-papers-class-390'); await p.locator('[data-paper=class]').getByRole('button', { name: 'Save' }).tap();
+    await p.getByRole('button', { name: 'I’ve sent it in' }).tap(); await p.see('Sent in. Add your number when it comes.');
+    assert.equal(await p.locator('.label').count(), 0, 'no label before the number');
+    await p.locator('[data-paper=meat] summary').tap(); await p.getByRole('button', { name: 'Yes, it does' }).tap(); await p.waitForFunction(() => document.querySelector('[data-paper=meat] .tick'));
+    await p.locator('[data-paper=bank] summary').tap(); await p.getByRole('button', { name: 'Connect my bank' }).tap(); await p.see('Waiting on Colorado.'); await p.snap('25-papers-waiting-390'); assert.equal(await p.locator('[data-do=open]').count(), 0);
+    await p.fill('[name=number]', 'SAMPLE-0777'); await p.locator('[data-paper=number]').getByRole('button', { name: 'Save' }).tap(); await p.see('All set to sell.'); await p.snap('26-papers-done-390');
+    await p.tap('[data-do=open]'); await p.see('18 short.'); await p.snap('27-sell-new-390');
+    await p.tap('[data-share]'); await p.see('Copied, ready to paste'); assert.match(await p.evaluate(() => navigator.clipboard.readText()), /^I’m making peach cobbler on Sunday, June 6\. \$12\./);
+    await p.goto('/'); await p.see('Peach cobbler'); await p.snap('28-home-new-cook-390');
+  },
+
+  async 'cooks and the rider through the weekend'(app) {
+    const p = await browser(app, PHONE), r = await browser(app, PHONE);
+    await next(app.desk); await p.be('Noi', '/kitchen/sell'); await p.see('1 short.'); await p.snap('30-sell-short-390'); await p.getByRole('button', { name: 'Cook anyway' }).tap(); await p.see('You’re cooking!');
+    await p.be('Ben', '/kitchen/sell'); await p.getByRole('button', { name: 'Let them swap' }).tap(); await p.see('Not this month.'); await p.snap('31-sell-not-this-month-390');
+    await p.be('Lupe', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/cook'); await p.see('Your list is ready Friday night.');
+    await r.be('Remy'); await r.snap('33-ride-offer-390'); await r.getByRole('button', { name: 'I’ll ride' }).tap(); await r.see('You’re riding.');
+    await until(app.desk, '2027-06-05', 9);
+    await p.goto('/kitchen/cook'); await p.see('Shop for 26 plates.'); await p.getByText('Masa').tap(); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.waitForTimeout(300); await p.snap('34-shopping-390');
+    await r.goto('/ride'); await r.see('Kitchens'); await r.snap('35-ride-saturday-390'); await r.getByText('26 labels').tap(); await r.see('26 boxes'); assert.equal(await r.locator('.sheet .label').count(), 26); await r.snap('36-labels-390');
+    await r.pdf({ path: `${out}/labels-lupe.pdf`, format: 'Letter' }).catch(() => {});
+    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Braise the pork'); await p.snap('37-cook-390');
+    await p.fill('[name=f]', '195'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('78 tamales, gloves on'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Both pots'); await p.getByRole('button', { name: 'Done' }).tap();
+    await p.see('135°F or hotter'); await p.fill('[name=f]', '128'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Keep it on the heat.'); await p.snap('38-too-cool-390');
+    await p.fill('[name=f]', '162'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Pack the boxes.'); await p.snap('39-pack-390');
+    for (const box of await p.locator('[data-do=pack]').all()) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-order="${o}"]`)?.checked, await box.getAttribute('data-order')); }
+    await p.see('Bags are ready.'); await p.snap('40-bags-390');
+    await r.goto('/ride'); await r.getByRole('button', { name: 'Got Lupe’s bags' }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
+    while (await p.locator('[data-do=handed]').count()) { const n = await p.locator('[data-do=handed]').count(); await p.locator('[data-do=handed]').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]').length < n, n); }
+    const one = r.locator('[data-do=done]'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]').length < n, n); }
+    await p.goto('/kitchen/earned'); await p.see('You kept'); await p.snap('42-earned-390');
+    await until(app.desk, '2027-06-07', 9); await p.goto('/kitchen/earned'); await p.getByRole('button', { name: 'Cook again July 4' }).tap(); await p.see('20 short.');
+    await p.goto('/desk'); await p.see('Every dollar adds up.');
+  },
+
+  async 'a desktop, by mouse and by keyboard'(app) {
+    const p = await browser(app, DESK);
+    await p.goto('/'); await p.snap('50-home-1280');
+    await p.goto('/plate'); await p.dragAndDrop('[data-drag=marisol]', '#plate', { steps: 8 }).catch(async () => {}); 
+    if (!await p.getByText('Pay $14').count()) { const a = await p.locator('[data-drag=marisol]').boundingBox(), b = await p.locator('#plate').boundingBox(); await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 150, b.y + 150, { steps: 8 }); await p.mouse.up(); }
+    await p.see('Pay $14'); await p.snap('51-plate-1280');
+    // From here on, only the keyboard.
+    const tabTo = async words => { for (let i = 0; i < 60; i++) { await p.keyboard.press('Tab'); if (await p.evaluate(w => { const e = document.activeElement; return (e.getAttribute('aria-label') || e.textContent || '').includes(w); }, words)) return; } throw new Error('can’t reach ' + words); };
+    await tabTo('Add Colorado lamb gyros'); assert.notEqual(await p.evaluate(() => getComputedStyle(document.activeElement).outlineStyle), 'none'); await p.keyboard.press('Enter'); await p.see('Pay $32');
+    await tabTo('Pick it up'); await p.keyboard.press('Space'); await tabTo('Pay $32'); await p.keyboard.press('Enter'); await p.see('Who’s picking up?');
+    await p.keyboard.press('Tab');
+    for (const words of ['Vic Sample', '150 Sample Street', '719-555-0151', 'sample-dinner']) { await p.evaluate(() => 0); await p.focus(`[name=${['name', 'address', 'phone', 'password'][['Vic Sample', '150 Sample Street', '719-555-0151', 'sample-dinner'].indexOf(words)]}]`); await p.keyboard.type(words); }
+    await p.snap('52-pay-1280'); await p.keyboard.press('Enter'); await p.see('You’re in!'); await p.snap('53-in-1280');
+    await p.be('Lupe', '/kitchen/sell'); await p.snap('54-sell-1280'); await p.goto('/desk'); await p.see('Every dollar adds up.'); await p.snap('55-desk-1280');
+    await p.emulateMedia({ colorScheme: 'dark' }); await p.goto('/'); await p.snap('56-home-dark-1280');
+  },
+
+  async 'a slow month, a sold-out dish and signing in'(app) {
+    const p = await browser(app, PHONE), d = app.desk;
+    const buyer = await app.person().be('Ada'); await buyer.ok('me', { card: 'pm_card_visa' }); await buyer.order({ marisol: 6 });
+    await p.goto('/dish/marisol'); await p.see('Sold out'); await p.snap('60-sold-out-390');
+    await p.goto('/track'); await p.see('Good to see you.'); await p.fill('[name=phone]', '970-555-0100'); await p.fill('[name=password]', 'not-the-one'); await p.tap('.dock button'); await p.see('don’t match'); await p.snap('61-sign-in-390');
+    await p.fill('[name=password]', 'sample-dinner'); await p.tap('.dock button'); await p.see('You’re in!');
+    await d.ok('desk/start', { scene: 'quiet' }); await p.be('Priya', '/track'); await p.see('You’re in!'); await next(d); await p.see('Dinner moved to July 4.'); await p.snap('62-moved-390');
+    await p.getByRole('button', { name: 'Money back' }).tap(); await p.see('Your money’s back.'); await p.snap('63-money-back-390');
+    await p.be('Lupe', '/kitchen/sell'); await p.see('Dinner moved to July 4.'); await p.snap('64-sell-moved-390');
+    await d.ok('desk/start', { scene: 'papers' }); await p.goto('/'); await p.see('menu is open for cooks.'); await p.snap('65-home-empty-390');
+  },
+};
+
+const only = process.argv[3], names = Object.keys(WALKS).filter(n => !only || n.includes(only));
+const ends = await Promise.allSettled(names.map(async (n, i) => {
+  const app = await start(8151 + i);
+  try { await WALKS[n](app); assert.ok((await app.desk.ok('desk')).audit.ok, 'the books match'); console.log('✔', n); }
+  finally { await Promise.all((app.open ?? []).map(c => c.close())); await app.stop(); }
+}));
+await chrome.close();
+ends.forEach((e, i) => e.status === 'rejected' && console.log('✖', names[i], '\n ', e.reason.stack.split('\n').slice(0, 9).join('\n  ')));
+problems.forEach(x => console.log('!', x));
+process.exit(problems.length || ends.some(e => e.status === 'rejected') ? 1 : 0);

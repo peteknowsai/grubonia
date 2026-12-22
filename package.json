@@ -6,6 +6,7 @@
     "start": "node scripts/start.mjs",
     "types": "tsc --noEmit",
     "test": "node --test \"test/*.test.mjs\"",
+    "walk": "node test/walk.mjs",
     "check": "npm run types && npm test"
   },
   "devDependencies": {

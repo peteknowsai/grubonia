@@ -105,18 +105,23 @@ function go(to, swap) {
 }
 addEventListener('popstate', () => { Object.assign(S, { q: 1, oops: '', copied: null, open: null, data: null }); show(); });
 
+/** Everything typed on this screen, and a way to put it back after a redraw. */
+function typed() {
+  const at = location.pathname, all = [...document.querySelectorAll('#view form')].flatMap(f => [...f.elements].filter(e => e.name).map(e => [`[data-form="${f.dataset.form}"] [name="${e.name}"]${e.type === 'radio' ? `[value="${CSS.escape(e.value)}"]` : ''}`, e.value, e.checked]));
+  return () => { if (location.pathname === at) for (const [q, value, checked] of all) { const e = $(q); if (e) { if (/radio|checkbox/.test(e.type)) e.checked = checked; else e.value = value; } } };
+}
 /** Runs one action at a time, shows what went wrong, and refreshes. */
-async function act(job, { stay = false } = {}) {
+async function act(job) {
   if (S.busy) return;
-  S.busy = true; S.oops = ''; draw();
-  try { await job(); } catch (e) { if (e.status === 401) { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; }
+  let putBack = typed();
+  S.busy = true; S.oops = ''; draw(); putBack();
+  try { await job(); } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; }
   S.busy = false;
-  if (stay || S.oops) keepForm();
+  putBack = typed();
   if (DATA[place().a]) { const words = S.oops; await load(true); S.oops ||= words; }
   trimCart(); draw();
-  if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
+  if (S.oops) { putBack(); $('.oops')?.scrollIntoView({ block: 'center' }); }
 }
-const keepForm = () => { const f = $('#view form'); if (f) S.form = { ...S.form, ...Object.fromEntries(new FormData(f)) }; };
 
 // ---- Buttons ----
 
@@ -151,8 +156,8 @@ const DO = {
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
   signOut: () => act(async () => { await ask('sign-out', {}); S.cart = freshCart(); S.form = {}; saveCart(); }),
   again: () => { S.broken = ''; show(); },
-  startMin: d => { keepForm(); S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
-  applied: () => act(() => ask('kitchen/applied', {}), { stay: true }),
+  startMin: d => { const putBack = typed(); S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); putBack(); },
+  applied: () => act(() => ask('kitchen/applied', {})),
   meat: () => act(() => ask('kitchen/meat', {})),
   bank: d => d.down !== undefined ? act(() => ask('desk/bank', { down: d.down === '1' })) : act(async () => { const r = await ask('kitchen/bank', {}); if (r.url) location.href = r.url; }),
   open: () => act(async () => { await ask('kitchen/open', {}); S.busy = false; await go('/kitchen/sell'); }),
@@ -180,13 +185,11 @@ const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d
 
 const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
 const FORMS = {
-  signIn: f => act(async () => { S.form = { phone: f.phone }; await ask('sign-in', f); S.form = {}; S.busy = false; await go(next()); }),
+  signIn: f => act(async () => { await ask('sign-in', f); S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
-    S.form = f;
     return act(async () => {
       if (!S.town.me) await ask('sign-up', f);
       await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card });
-      S.form = {};
       await pay();
     });
   },
@@ -212,7 +215,11 @@ const looking = name => place().a === 'see' && name !== 'copy';
 let dragged = 0;
 document.addEventListener('click', e => {
   const link = e.target.closest('a[href]');
-  if (link && !link.target && link.origin === location.origin && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) { e.preventDefault(); return void go(link.pathname + link.search); }
+  if (link && !link.target && link.origin === location.origin && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
+    e.preventDefault();
+    const start = $('#start'); if (start) S.form = { ...S.form, ...Object.fromEntries(new FormData(start)) }; // a look at Lupe's kitchen keeps your dish
+    return void go(link.pathname + link.search);
+  }
   const b = e.target.closest('button,input[data-do]');
   if (!b || b.disabled) return;
   if (b.dataset.drag) { if (Date.now() - dragged > 400) DO.plus({ key: b.dataset.drag }); return; }
