@@ -38,6 +38,8 @@ test('the same key with a different plate says the first one went through, and b
   assert.equal((await ada.order({ eleni: 1, lupe: 1 }, { key })).other, false, 'the same plate in another order');
   const r = await ada.order({ marisol: 1 }, { key });
   assert.deepEqual([r.status, r.other], ['paid', true]);
+  await ada.ok('me', { address: '155 Sample Street' });
+  assert.equal((await ada.order({ lupe: 1, eleni: 1 }, { key })).other, true, 'the same plate to a new address isn’t the one that was paid for');
   assert.equal(row(await books(), 'Ada').charged, 3300);
 });
 

@@ -162,7 +162,7 @@ const WALKS = {
     // Cut off twice, then the plate changes: the first plate is explained and the new one isn't lost.
     await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 2;
     await press(); await p.see('We lost the connection.'); await p.goto('/plate'); await p.locator('[data-do=count][data-n="-1"]').tap(); await p.locator('[data-do=plus][data-key=eleni]').tap();
-    await press(); await p.see('Your last plate went through after all'); assert.equal(await paid('Ada'), 4500);
+    await press(); await p.see('Your last try went through after all'); assert.equal(await paid('Ada'), 4500);
     await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), 6300);
     await p.unroute('**/api/order');
     // Priya signs in elsewhere before Ada's answer comes back cut off. Asking again is still asking for Ada.
@@ -171,6 +171,11 @@ const WALKS = {
     await p.route('**/api/order', async r => { if (cuts-- > 0) { const a = await r.fetch(); await signIn(pat); await r.fulfill({ response: a, body: '{"order":' }); } else await r.continue(); });
     await press(); await p.waitForFunction(() => !document.body.textContent.includes('Paying…')); await p.waitForTimeout(500);
     assert.deepEqual([await paid('Ada'), await paid('Priya')], [7800, had]); await p.unroute('**/api/order'); await p.be('Ada', '/');
+    // The other tab adds gyros while this one's refresh is slow. The button still says $15, so it can't charge $33.
+    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
+    await p.route('**/api/town', async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue(); });
+    await q.goto('/dish/eleni'); await q.locator('[data-do=add]').click(); await q.waitForURL('**/plate'); await press().catch(() => {}); await p.see('Your plate changed in another tab.'); assert.equal(await paid('Ada'), 7800);
+    await p.unroute('**/api/town'); for (const k of ['lupe', 'eleni']) await p.locator(`[data-do=count][data-key=${k}][data-n="-1"]`).tap();
     // On the pay page, a dish swapped out and added again elsewhere sends you back to look.
     await p.goto('/dish/marisol'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Pupusas');
     await q.goto('/dish/noi'); await q.locator('[data-do=add]').click(); await p.see('Your plate changed in another tab.'); await p.see('Curry'); assert.equal(new URL(p.url()).pathname, '/plate');
@@ -195,6 +200,13 @@ const WALKS = {
     await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.fill('[name=address]', '109 Sample Street');
     await q.goto('/cooks'); await q.fill('[name=dish]', 'Pie'); await q.fill('[name=name]', 'Ava Sample'); await q.press('[name=name]', 'Enter'); await q.waitForURL('**/cooks/you'); await q.fill('[name=address]', '77 Sample Lane'); await q.fill('[name=phone]', '970-555-0166'); await q.fill('[name=password]', 'pie-pie-pie'); await q.locator('.dock .btn').click(); await q.waitForURL('**/kitchen/papers');
     await p.see('You’re signed in as Ava now.'); assert.equal(await p.inputValue('[name=address]'), '77 Sample Lane');
+    // A guest presses Pay and Priya signs in elsewhere before the new account is ready. Priya isn't charged and keeps her address.
+    for (const t of [p, q]) { await t.goto('/'); if (await t.getByRole('button', { name: /Sign out/ }).count()) { await t.getByRole('button', { name: /Sign out/ }).click(); await t.getByRole('link', { name: 'Sign in' }).waitFor(); } }
+    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); for (const [k, v] of Object.entries({ name: 'Kat Sample', address: '109 Sample Street', phone: '970-555-0167', password: 'kat-kat-kat' })) await p.fill(`[name=${k}]`, v);
+    // Chrome has Kat's cookie as soon as the headers land, so Priya signs in once the answer is on its way but not read.
+    await p.evaluate(() => { const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (String(u).endsWith('sign-up')) { const json = r.json.bind(r); r.json = async () => { window.held = true; while (!window.go) await new Promise(ok => setTimeout(ok, 50)); return json(); }; } return r; }; });
+    const own = await paid('Priya'); await press(); await p.waitForFunction(() => window.held); await signIn(pat); await p.evaluate(() => { window.go = true; });
+    await p.see('You’re signed in as Priya now. Take another look.'); assert.deepEqual([await paid('Priya'), await paid('Kat')], [own, 0]); assert.ok(!(await p.content()).includes('109 Sample'));
     // The dinner moves a month while the pay page is open. A reload says so before anyone pays.
     await app.desk.ok('desk/start', { scene: 'quiet' }); await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('Sunday, June 6');
     await next(app.desk); await p.reload(); await p.see('Dinner’s Sunday, July 4 now.'); await p.see('Sunday, July 4, 6:00');

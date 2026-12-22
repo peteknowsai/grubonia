@@ -108,8 +108,8 @@ function alertBox(l, o, options, n) {
 export function track(S) {
   const { orders, night: n, options, current, tonight } = S.data;
   if (!orders.length) return html`${head()}<main class="app gap">${st('bike', { r: -3, css: 'height:210px;margin-inline:auto' })}<h1>Nothing on the way yet.</h1></main>${dock(html`<a class="btn" href="/plate">Fill my plate</a>`)}`;
-  const back = orders.flatMap(o => o.back), gone = back.reduce((a, r) => a + r.amount, 0);
-  if (!orders.some(o => o.lines.length)) return html`${head()}<main class="app gap">${st('coin-purse', { r: -5, css: 'height:230px;margin-inline:auto' })}<h1>${back.every(r => r.done) ? 'Your money’s back.' : 'Your money’s on its way.'}</h1><p>${usd(gone)} ${back.every(r => r.done) ? 'refunded' : 'is going back to your card'}. See you in ${n.moved ? n.month : n.nextMonth}?</p>${dock(html`<a class="btn" href="/">See the dishes</a>`)}</main>`;
+  const back = orders.flatMap(o => o.back), gone = done => back.filter(r => r.done === done).reduce((a, r) => a + r.amount, 0);
+  if (!orders.some(o => o.lines.length)) return html`${head()}<main class="app gap">${st('coin-purse', { r: -5, css: 'height:230px;margin-inline:auto' })}<h1>${back.every(r => r.done) ? 'Your money’s back.' : 'Your money’s on its way.'}</h1><p>${[gone(true) && `${usd(gone(true))} refunded`, gone(false) && `${usd(gone(false))} on its way`].filter(Boolean).join(', ')}. See you in ${n.moved ? n.month : n.nextMonth}?</p>${dock(html`<a class="btn" href="/">See the dishes</a>`)}</main>`;
   const live = orders.filter(o => o.lines.length), whole = orders.filter(o => !o.lines.length).flatMap(o => o.back); // orders that all went back
   return html`${head()}<main class="app gap">${oops(S.oops)}${live.map((o, i) => {
     const [title, sub, s] = plateStatus(o, n, tonight, current), bike = o.way === 'bike';

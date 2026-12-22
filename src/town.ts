@@ -173,7 +173,7 @@ export class Town extends DurableObject<Env> {
 
   /** One checkout, one payment per cook. Pressing Pay twice with the same key is one order. */
   async order(user: Row, o: { key: string; night: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; total: number }) {
-    const asked = JSON.stringify([o.way, o.slot, o.items.map(i => [i.cook, i.menu, i.style, i.qty].join()).sort()]);
+    const asked = JSON.stringify([o.way, o.slot, o.way === 'bike' ? user.address : '', o.items.map(i => [i.cook, i.menu, i.style, i.qty].join()).sort()]);
     const seen = this.one('SELECT id, asked FROM orders WHERE user_id=? AND key=?', user.id, o.key);
     // `other` means the plate changed since that press, so what's on it now was not ordered.
     if (seen) { await this.#work.get('order' + seen.id); return { ...this.outcome(seen.id), other: seen.asked !== asked }; }

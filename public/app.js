@@ -57,7 +57,7 @@ const view = () => {
   }
 };
 
-let shown = '', shownAt = '', sent = '', told = '';
+let drawn = '', shown = '', shownAt = '', sent = '', told = '';
 const TABS = { papers: 'Papers', sell: 'Sell', cook: 'Cook', earned: 'Earned' };
 const titleOf = () => {
   const { a, b } = place(), dish = a === 'dish' && S.town?.dishes.find(d => d.id === b)?.dish;
@@ -83,6 +83,7 @@ const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ?
 function draw() {
   if (!S.broken && (!S.town || (DATA[place().a] && !S.data))) return; // still loading
   const next = String(view());
+  drawn = ordering() ? JSON.stringify(onScreen()) : '';
   if (next === shown) return;
   const had = document.activeElement, key = keyOf(had), putBack = typed();
   $('#view').innerHTML = shown = next; putBack();
@@ -164,11 +165,13 @@ async function act(job, form = '') {
 // ---- Buttons ----
 
 const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0 && !eat.cartLines(S).some(l => l.d === d)) S.cart.menus[d.id] = d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
-/** Exactly what's on the screen when Pay is pressed. If a cook changes it meanwhile, the server says so and nobody's charged. */
+/** The plate as it is now. If a cook changes it meanwhile, the server says so and nobody's charged. */
 const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: l.d.menu, style: l.style, qty: l.qty })) });
-async function pay(body) {
+/** The plate, but only if it's the one this screen shows. Another tab may have just changed it. */
+const seen = () => { const body = S.town && onScreen(); if (body && JSON.stringify(body) === drawn) return body; lookAgain(); };
+/** `who` is whoever pressed Pay, even if someone else signs in before the answer comes. */
+async function pay(body, who) {
   let r;
-  const who = S.town.me.id; // whoever pressed Pay, even if someone else signs in before the answer comes
   // No answer? Ask again with the same key, which finds the first try instead of paying twice.
   try { r = await ask('order', body, who).catch(e => { if (e.offline) return ask('order', body, who); throw e; }); }
   catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); throw e; }
@@ -180,7 +183,7 @@ async function pay(body) {
   }
   if (r.other) {
     S.cart.key = crypto.randomUUID(); saveCart();
-    throw new Error('Your last plate went through after all, and it’s paid for. This one isn’t ordered yet. Press Pay to add it.');
+    throw new Error('Your last try went through after all. It’s paid for, with the dishes, time and address you had then. Press Pay only if you want this one too.');
   }
   S.cart = { ...freshCart(), way: S.cart.way, slot: S.cart.slot }; saveCart();
   S.busy = false;
@@ -196,7 +199,7 @@ const DO = {
   count: d => { change(d.key, +d.n); draw(); said(d.key); },
   way: d => { S.cart.way = d.v; saveCart(); draw(); },
   slot: d => { S.cart.slot = d.v; saveCart(); draw(); },
-  pay: () => { const { me } = S.town; if (!me || !me.card || (S.cart.way === 'bike' && !me.address)) return go('/pay'); const body = onScreen(); act(() => pay(body)); },
+  pay: () => { const { me } = S.town; if (!me || !me.card || (S.cart.way === 'bike' && !me.address)) return go('/pay'); const body = seen(); if (body) act(() => pay(body, me.id)); },
   swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, menu: +d.menu, style: d.style })),
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
@@ -231,19 +234,17 @@ const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d
 
 const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
 const FORMS = {
-  signIn: f => act(async () => { const was = S.town.me?.id; await ask('sign-in', f); newPerson(); if (was && was !== S.town.me.id) { S.cart = freshCart(); saveCart(); } S.form = {}; S.busy = false; await go(next()); }),
+  signIn: f => act(async () => { const was = S.town.me?.id; const { town } = await ask('sign-in', f); newPerson(); if (was && was !== town.me.id) { S.cart = freshCart(); saveCart(); } S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
-    const body = onScreen();
-    return act(async () => {
-      if (!S.town.me) { await ask('sign-up', f); newPerson(); }
-      const mine = era, still = () => { if (mine !== era) throw new Error('Someone else is signed in here now. Take another look.'); };
-      await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card });
-      still();
-      await pay(body);
+    const body = seen(); let who = S.town?.me?.id;
+    return body && act(async () => {
+      if (!who) { who = (await ask('sign-up', f)).town.me.id; newPerson(); }
+      await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card }, who);
+      await pay(body, who);
     });
   },
-  start: f => { S.form = { ...S.form, ...f }; return S.town.me ? act(newKitchen) : go('/cooks/you'); },
-  you: f => { const { password, ...rest } = f; S.form = { ...S.form, ...rest }; return act(async () => { if (!S.town.me) { await ask('sign-up', { ...S.form, password }); newPerson(); } await newKitchen(); }); },
+  start: f => { S.form = { ...S.form, ...f }; return S.town.me ? act(() => newKitchen(S.town.me.id)) : go('/cooks/you'); },
+  you: f => { const { password, ...rest } = f; S.form = { ...S.form, ...rest }; return act(async () => { let who = S.town.me?.id; const dish = S.form; if (!who) { who = (await ask('sign-up', { ...S.form, password })).town.me.id; newPerson(); } S.form = dish; await newKitchen(who); }); },
   dish: f => paper('dish', { ...f, price: Number(f.price), meat: !!f.meat }),
   class: f => paper('class', { day: f.day, covers: !!f.covers }),
   number: f => paper('number', f),
@@ -252,9 +253,9 @@ const FORMS = {
   clock: f => act(() => ask('desk/clock', { date: f.date, hour: +f.hour })),
 };
 const paper = (name, body) => act(async () => { S.open = name; await ask('kitchen/' + name, body); S.open = null; }, name);
-async function newKitchen() {
+async function newKitchen(who) {
   if (!S.form.dish) return go('/cooks');
-  await ask('kitchen/dish', { dish: S.form.dish, min: S.startMin });
+  await ask('kitchen/dish', { dish: S.form.dish, min: S.startMin }, who);
   S.form = {}; S.busy = false;
   await go('/kitchen/papers');
 }
@@ -312,9 +313,10 @@ addEventListener('storage', e => {
   S.cart = { ...readCart(), night: S.cart.night };
   if (!S.town) return;
   // Nobody pays for a plate they haven't seen.
-  if (was !== holds(S.cart) && ordering() && !S.busy) return void go('/plate', true).then(() => notice('Your plate changed in another tab.'));
+  if (was !== holds(S.cart) && ordering() && !S.busy) return void lookAgain();
   draw(); load(true);
 });
+const lookAgain = () => go('/plate', true).then(() => notice('Your plate changed in another tab.'));
 const ordering = () => ['plate', 'pay'].includes(place().a);
 const notice = words => { S.oops = [words, S.oops].filter(Boolean).join(' '); draw(); };
 
