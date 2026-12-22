@@ -16,5 +16,5 @@
   ] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Town", "PretendStripe"] }],
   // OWNER_EMAIL is a secret on the Worker. Without all three, everyone is refused.
-  "vars": { "TEST_DESK": "1", "ACCESS_ISSUER": "https://pete0.cloudflareaccess.com", "ACCESS_AUD": "" }
+  "vars": { "TEST_DESK": "1", "ACCESS_ISSUER": "https://pete0.cloudflareaccess.com", "ACCESS_AUD": "0b3f3cbf54e53ee3b2e883517e062fb8afda7b829dcfc2070cd201f65784df83" }
 }
