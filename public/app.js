@@ -13,7 +13,10 @@ const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)); } catch { /* private window: the plate lasts until the tab closes */ } };
 /** The plate as last saved by any tab, which this one may not have heard about yet. */
 const latest = () => { const c = stored(); return c ? { ...c, night: S.cart.night } : S.cart; };
-const newKey = () => { S.cart = { ...latest(), key: crypto.randomUUID() }; saveCart(); };
+/** The part of a plate people choose. */
+const holds = c => JSON.stringify([c.items, c.menus, c.way, c.slot]);
+/** This try got its answer, so the next press is a new order. If another tab is already on a newer try, its key stays: that's how a lost answer is found again. */
+const newKey = old => { S.cart = latest(); if (S.cart.key !== old) return; S.cart.key = crypto.randomUUID(); delete S.cart.paying; saveCart(); };
 
 // ---- Talking to the server ----
 
@@ -123,7 +126,9 @@ async function load(quiet) {
 /** Someone else may have bought the last ones: the plate never holds more than what's left. */
 function trimCart() {
   if (!S.town) return;
-  const left = Object.fromEntries(S.town.dishes.map(d => [d.id, eat.canAdd(d, S.town.night) && d.menu === S.cart.menus[d.id] ? d.left : 0]));
+  // Plates being paid for right now are already out of what's left, so they don't count against this neighbor.
+  const own = d => (S.cart.paying ?? []).filter(i => i.cook === d.id && i.menu === d.menu).reduce((a, i) => a + i.qty, 0);
+  const left = Object.fromEntries(S.town.dishes.map(d => [d.id, !S.town.night.closed && d.status !== 'off' && d.menu === S.cart.menus[d.id] ? d.left + own(d) : 0]));
   let changed = '';
   for (const k of Object.keys(S.cart.items)) {
     const id = k.split(':')[0], n = Math.min(S.cart.items[k], left[id] ?? 0);
@@ -152,10 +157,12 @@ async function act(job, form = '') {
   if (S.busy) return;
   const at = location.pathname, key = keyOf(document.activeElement);
   let wrong = '';
-  const from = submitted; submitted = '';
+  const from = submitted, plate = ordering() && holds(S.cart); submitted = '';
   S.busy = true; S.oops = ''; draw();
   try { await job(); sent = form; } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; wrong = e.field; if (e.status === 409) await ask('town').catch(() => {}); }
   S.busy = false;
+  // Another tab changed the plate while this was going on: nobody pays for one they haven't seen.
+  if (plate && ordering() && holds(latest()) !== plate) { S.cart = latest(); return lookAgain(S.oops); }
   if (DATA[place().a]) { const words = S.oops; await load(true); S.oops ||= words; }
   trimCart(); draw();
   sent = '';
@@ -177,24 +184,25 @@ const seen = () => { S.cart = latest(); const body = S.town && onScreen(); if (b
 function bought(body) {
   S.cart = latest();
   if (S.cart.key !== body.key) return;
-  for (const i of body.items) { const k = i.style === 'vegan' ? i.cook + ':vegan' : i.cook, n = (S.cart.items[k] ?? 0) - i.qty; if (n > 0) S.cart.items[k] = n; else delete S.cart.items[k]; }
+  for (const i of body.items) { if (S.cart.menus[i.cook] !== i.menu) continue; const k = i.style === 'vegan' ? i.cook + ':vegan' : i.cook, n = (S.cart.items[k] ?? 0) - i.qty; if (n > 0) S.cart.items[k] = n; else delete S.cart.items[k]; }
   for (const id of Object.keys(S.cart.menus)) if (!Object.keys(S.cart.items).some(k => k.split(':')[0] === id)) delete S.cart.menus[id];
-  S.cart.key = crypto.randomUUID(); saveCart();
+  saveCart(); newKey(body.key);
 }
 /** `who` is whoever pressed Pay, even if someone else signs in before the answer comes. */
 async function pay(body, who) {
   let r;
+  S.cart = latest(); if (S.cart.key === body.key) { S.cart.paying = body.items; saveCart(); }
   // No answer? Ask again with the same key, which finds the first try instead of paying twice.
   try { r = await ask('order', body, who).catch(e => { if (e.offline) return ask('order', body, who); throw e; }); }
-  catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); throw e; }
+  catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); S.cart = latest(); if (S.cart.key === body.key) { delete S.cart.paying; saveCart(); } throw e; }
   if (r.status === 'paying') throw new Error('Still going through. Press Pay again. You won’t be charged twice.');
   if (r.status !== 'paid') {
     // The old key belongs to the failed try. A new one lets them try again.
-    newKey();
+    newKey(body.key);
     throw new Error(r.undoing ? 'That didn’t go through. Anything we charged is going back to your card.' : 'That card didn’t go through. You weren’t charged.');
   }
   if (r.other) {
-    newKey();
+    newKey(body.key);
     const how = r.gone ? `That dinner’s off now, and your money’s ${r.owed ? 'on its way back' : 'back on your card'}.` : r.touched ? 'Some of it has changed since, and My dinner shows where it stands.' : 'It’s paid for, with the dishes, time and address you had then.';
     throw new Error(`Your last try went through after all. ${how} Press Pay only if you want this one${r.gone ? '' : ' too'}.`);
   }
@@ -324,14 +332,14 @@ const newPerson = () => { era++; try { localStorage.setItem(WHO, crypto.randomUU
 addEventListener('storage', e => { if (e.key === WHO) { era++; forget(); S.town = S.data = null; S.broken = ''; show().then(() => S.town?.me && ordering() && notice(`You’re signed in as ${S.town.me.name} now.`)); } });
 addEventListener('storage', e => {
   if (e.key !== CART) return;
-  const holds = c => JSON.stringify([c.items, c.menus, c.way, c.slot]), was = holds(S.cart);
+  const was = holds(S.cart);
   S.cart = { ...readCart(), night: S.cart.night };
   if (!S.town) return;
   // Nobody pays for a plate they haven't seen.
   if (was !== holds(S.cart) && ordering() && !S.busy) return void lookAgain();
   draw(); load(true);
 });
-const lookAgain = () => go('/plate', true).then(() => notice('Your plate changed in another tab.'));
+const lookAgain = (words = '') => go('/plate', true).then(() => notice(`Your plate changed in another tab. ${words}`.trim()));
 const ordering = () => ['plate', 'pay'].includes(place().a);
 const notice = words => { S.oops = [words, S.oops].filter(Boolean).join(' '); draw(); };
 

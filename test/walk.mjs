@@ -240,6 +240,35 @@ const WALKS = {
     await app.desk.ok('desk/start', { scene: 'quiet' }); await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('Sunday, June 6');
     await next(app.desk); await p.reload(); await p.see('Dinner’s Sunday, July 4 now.'); await p.see('Sunday, July 4, 6:00');
   },
+  async 'two tabs paying at the same moment'(app) {
+    const p = await browser(app, PHONE), q = await p.context().newPage(), ben = await app.person().be('Ben'); q.setDefaultTimeout(8000);
+    const paid = async () => (await app.desk.ok('desk')).audit.neighbors.find(n => n.name.startsWith('Ada'))?.charged ?? 0, press = t => t.locator('.dock .btn').click(), sees = (t, words) => t.locator('#view').getByText(words).first().waitFor();
+    const card = async name => { const r = await p.request.post('/api/me', { headers: { origin: app.site }, data: { card: name } }); assert.equal(r.status(), 200); };
+    /** Pay's answer waits until it's let go. */
+    const hold = async t => { let go, sent; const until = new Promise(ok => go = ok), landed = new Promise(ok => sent = ok); await t.route('**/api/order', async r => { const a = await r.fetch(); sent(); await until; await r.fulfill({ response: a }); }, { times: 1 }); return { landed, go }; };
+    const lose = (t, n) => t.route('**/api/order', async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: '{"order":' }); }, { times: n });
+    const add = async (t, id) => { await t.goto('/dish/' + id); await t.locator('[data-do=add]').click(); await t.waitForURL('**/plate'); };
+    // Both tabs are declined, one slowly. The other pays with a good card and loses the answer. Asking again still finds that one order.
+    await p.be('Ada'); await card('pm_card_visa_chargeDeclined'); await add(p, 'lupe'); await p.goto('/pay'); await q.goto('/pay'); await sees(p, '1 × Tamales'); await sees(q, '1 × Tamales');
+    let slow = await hold(p); await press(p); await slow.landed; await press(q); await sees(q, 'That card didn’t go through.');
+    await q.getByText('Works, 4242').click(); await lose(q, 2); await press(q); await sees(q, 'We lost the connection.'); assert.equal(await paid(), 1500);
+    slow.go(); await sees(p, 'That card didn’t go through.'); await press(q); await sees(q, 'You’re in!'); assert.equal(await paid(), 1500);
+    // Ben changes his dish while his ramen is being paid for. The new dish on the plate wasn't bought, so it stays.
+    await add(p, 'ben'); await p.goto('/pay'); await sees(p, '1 × Ramen'); slow = await hold(p); await press(p); await slow.landed;
+    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 18, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false }); await ben.ok('kitchen/open', {});
+    await add(q, 'ben'); await sees(q, 'Pay $18'); slow.go(); await p.waitForURL('**/track'); assert.equal(await paid(), 3200);
+    await p.goto('/plate'); await sees(p, 'Pay $18'); await p.locator('[data-do=count][data-key=ben][data-n="-1"]').click();
+    // Three of the last six are being paid for when a fourth goes on. The refresh leaves it alone, and it's still there after.
+    await add(p, 'marisol'); for (const n of ['Pay $28', 'Pay $42']) { await p.locator('[data-do=count][data-key=marisol][data-n="1"]').click(); await sees(p, n); }
+    await q.goto('/plate'); await sees(q, 'Pay $42'); slow = await hold(p); await press(p); await slow.landed; await q.locator('[data-do=count][data-key=marisol][data-n="1"]').click(); await sees(q, 'Pay $56');
+    await q.waitForResponse('**/api/town'); await q.waitForTimeout(200); await sees(q, 'Pay $56'); slow.go(); await p.waitForURL('**/track'); assert.equal(await paid(), 7400); await sees(q, 'Pay $14');
+    // The last three are paid for and both answers are lost. They stay on the plate, so asking again can find them.
+    await p.goto('/plate'); for (const n of ['Pay $28', 'Pay $42']) { await p.locator('[data-do=count][data-key=marisol][data-n="1"]').click(); await sees(p, n); }
+    await lose(p, 2); await press(p); await sees(p, 'We lost the connection.'); await p.goto('/plate'); await sees(p, 'Pay $42'); await press(p); await sees(p, 'You’re in!'); assert.equal(await paid(), 11600);
+    // The time changes in the other tab during a try that's declined: back to the plate to look, with both things said.
+    await card('pm_card_visa_chargeDeclined'); await add(p, 'lupe'); await p.goto('/pay'); await sees(p, '1 × Tamales'); await q.goto('/plate'); await sees(q, 'Pay $15'); slow = await hold(p); await press(p); await slow.landed;
+    await q.getByRole('button', { name: '6:30' }).click(); slow.go(); await sees(p, 'Your plate changed in another tab. That card didn’t go through. You weren’t charged.'); assert.equal(new URL(p.url()).pathname, '/plate'); assert.equal(await paid(), 11600);
+  },
 };
 
 const only = process.argv[3], names = Object.keys(WALKS).filter(n => !only || n.includes(only));
