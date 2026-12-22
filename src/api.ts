@@ -2,8 +2,8 @@
 import { DISHES, LINKS, MENU, NIGHT, SAMPLES_ONLY } from '../public/settings.js';
 import { desk } from './desk.ts';
 import { PRETEND_CARDS } from './pretend.ts';
-import { checkAt, closeAt, dateOf, longDay, monthName, nightAfter, shortDay } from './time.ts';
-import { Oops, planOf, type Row, type Town } from './town.ts';
+import { checkAt, chooseBy, closeAt, dateOf, longDay, monthName, nightAfter, shortDay } from './time.ts';
+import { Oops, launchDish, planOf, regEnds, type Row, type Town } from './town.ts';
 
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map(x => x.toString(16).padStart(2, '0')).join('');
@@ -13,19 +13,19 @@ export const hashPass = async (pass: string, salt: string) =>
   hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 100_000 }, await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']), 256));
 export const newSalt = random;
 
-const text = (v: unknown, max: number, what = '', min = 1) => {
+const text = (v: unknown, max: number, what = '', min = 1, field = '') => {
   const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
-  if (s.length < min || s.length > max) throw new Oops(what || 'Something’s missing.', 400);
+  if (s.length < min || s.length > max) throw new Oops(what || 'Something’s missing.', 400, { field });
   return s;
 };
-const whole = (v: unknown, low: number, high: number, what = 'That number doesn’t work.') => {
-  if (!Number.isInteger(v) || (v as number) < low || (v as number) > high) throw new Oops(what, 400);
+const whole = (v: unknown, low: number, high: number, what = 'That number doesn’t work.', field = '') => {
+  if (!Number.isInteger(v) || (v as number) < low || (v as number) > high) throw new Oops(what, 400, { field });
   return v as number;
 };
 const phoneOf = (v: unknown) => {
   const d = String(v ?? '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
-  if (d.length !== 10) throw new Oops('That phone number needs ten digits.', 400);
-  if (SAMPLES_ONLY && !/^\d{3}55501\d\d$/.test(d)) throw new Oops('This is a practice run. Use a made-up 555-01 number, like 970-555-0123.', 400);
+  if (d.length !== 10) throw new Oops('That phone number needs ten digits.', 400, { field: 'phone' });
+  if (SAMPLES_ONLY && !/^\d{3}55501\d\d$/.test(d)) throw new Oops('This is a practice run. Use a made-up 555-01 number, like 970-555-0123.', 400, { field: 'phone' });
   return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
 };
 const first = (name: string) => name.split(' ')[0];
@@ -44,31 +44,35 @@ const whoIs = async (t: Town, req: Request) => {
   const token = tokenOf(req);
   return token ? t.one('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', await sha(token), Date.now()) : undefined;
 };
-const misses = new Map<string, { n: number; until: number }>();
-function guard(phone: string) {
-  const m = misses.get(phone);
-  if (m && m.until > Date.now() && m.n >= 8) throw new Oops('Too many tries. Wait ten minutes.', 429);
-  misses.set(phone, { n: (m && m.until > Date.now() ? m.n : 0) + 1, until: Date.now() + 600_000 });
+/** Slows down guessing: eight tries a phone and sixty an address, every ten minutes. */
+function guard(t: Town, phone: string, from: string) {
+  t.all('DELETE FROM tries WHERE until<?', Date.now());
+  for (const [k, most] of [['phone ' + phone, 8], ['from ' + from, 60]] as const) {
+    const { n } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n', k, Date.now() + 600_000)!;
+    if (n > most) throw new Oops('Too many tries. Wait ten minutes.', 429);
+  }
 }
 
 // ---- What each person sees ----
 
-const art = (id: string) => {
-  const d = DISHES.find(d => d.id === id);
-  return { sticker: d?.sticker ?? null, face: d?.face ?? null, color: d?.color ?? null, ink: d?.ink ?? null, tilt: d?.tilt ?? 0, say: d?.say ?? '', inPost: d?.inPost };
+const art = (c: Row) => {
+  const d = launchDish(c);
+  return { sticker: d?.sticker ?? null, face: DISHES.find(d => d.id === c.id)?.face ?? null, color: d?.color ?? null, ink: d?.ink ?? null, tilt: d?.tilt ?? 0, say: d?.say ?? '', inPost: d?.inPost };
 };
-const shortName = (c: Row) => DISHES.find(d => d.id === c.id)?.short ?? c.dish;
+const shortName = (c: Row) => launchDish(c)?.short ?? c.dish;
+const allergens = (has: string) => /^none\b/i.test(has) ? '' : has;
 export const nightView = (n: Row) => ({
   date: n.date, day: longDay(n.date), checked: !!n.checked, closed: !!n.closed, month: monthName(n.date),
   next: shortDay(nightAfter(n.date)), nextMonth: monthName(nightAfter(n.date)),
-  checkDay: longDay(dateOf(checkAt(n.date))), closeDay: longDay(dateOf(closeAt(n.date))),
+  short: shortDay(n.date), checkDay: longDay(dateOf(checkAt(n.date))), chooseDay: longDay(dateOf(chooseBy(n.date))), closeDay: longDay(dateOf(closeAt(n.date))),
   moved: n.moved_from ? { from: shortDay(n.moved_from), to: shortDay(n.date) } : null,
 });
 const dishView = (t: Town, r: Row) => ({
-  id: r.id, cook: r.cook, full: r.full, dish: r.dish, short: shortName(r), price: r.menu_price, get: r.get, ing: r.ing, has: r.has, veganIng: r.vegan_ing, veganHas: r.vegan_has,
-  min: r.menu_min, cap: r.menu_cap, sold: t.sold(r.menu_id), left: Math.max(0, r.menu_cap - t.taken(r.menu_id)), status: r.status, ...art(r.id),
+  id: r.id, menu: r.menu_id, cook: r.cook, full: r.full, dish: r.dish, short: shortName(r), price: r.menu_price, get: r.get, ing: r.ing, has: allergens(r.has), veganIng: r.vegan_ing, veganHas: r.vegan_has,
+  min: r.menu_min, cap: r.menu_cap, sold: t.sold(r.menu_id), left: Math.max(0, r.menu_cap - t.taken(r.menu_id)), status: r.status, ...art(r),
 });
-const MENUS = 'SELECT c.*, m.id menu_id, m.price menu_price, m.min menu_min, m.cap menu_cap, m.status, m.steps FROM menus m JOIN cooks c ON c.id=m.cook_id WHERE m.night_id=?';
+const MENUS = `SELECT c.id, c.cook, c.full, m.dish, m.get, m.ing, m.has, m.vegan_ing, m.vegan_has, m.id menu_id, m.price menu_price, m.min menu_min, m.cap menu_cap, m.status, m.steps
+  FROM menus m JOIN cooks c ON c.id=m.cook_id WHERE m.id IN (SELECT max(id) FROM menus WHERE night_id=? GROUP BY cook_id)`;
 const dishes = (t: Town, nightId: number) => {
   const order = (id: string) => { const i = DISHES.findIndex(d => d.id === id); return i < 0 ? 99 : i; };
   return t.all(MENUS, nightId).map(r => dishView(t, r)).sort((a, b) => order(a.id) - order(b.id));
@@ -92,15 +96,15 @@ function track(t: Town, me: Row) {
   if (!last) return { orders: [] };
   const n = t.one('SELECT * FROM nights WHERE id=?', last)!;
   const orders = t.all("SELECT * FROM orders WHERE user_id=? AND night_id=? AND status='paid' ORDER BY id DESC", me.id, last).map(o => {
-    const rows = t.all("SELECT l.*, m.steps, m.status menu_status, c.id cook_id, c.cook, c.dish, c.address FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id WHERE l.order_id=? AND l.status!='failed' AND l.status!='held' ORDER BY l.id", o.id);
+    const rows = t.all("SELECT l.*, m.steps, m.status menu_status, m.min, c.id cook_id, c.cook, m.dish, c.address FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id WHERE l.order_id=? AND l.status!='failed' AND l.status!='held' ORDER BY l.id", o.id);
     const refunds = t.all('SELECT r.amount, r.status, r.why, l.id line FROM refunds r JOIN lines l ON l.id=r.line_id WHERE l.order_id=?', o.id);
     return {
-      id: o.id, way: o.way, slot: o.slot, address: o.address, canTakeBack: !n.closed && o.id <= (n.moved_order ?? 0),
+      id: o.id, way: o.way, slot: o.slot, address: o.address, canTakeBack: !n.checked && o.id <= (n.moved_order ?? 0),
       lines: rows.filter(l => ['paid', 'asking', 'answering'].includes(l.status)).map(l => ({
-        id: l.id, cookId: l.cook_id, cook: l.cook, short: shortName({ id: l.cook_id, dish: l.dish }), style: l.style, qty: l.qty, price: l.price, asking: l.status !== 'paid', menu: l.menu_status, ...art(l.cook_id),
+        id: l.id, cookId: l.cook_id, cook: l.cook, short: shortName({ id: l.cook_id, dish: l.dish }), style: l.style, qty: l.qty, price: l.price, asking: l.status !== 'paid', menu: l.menu_status, need: l.menu_status === 'selling' && !n.checked ? l.min - t.sold(l.menu_id) : 0, ...art({ id: l.cook_id, dish: l.dish }),
         stage: l.done_at ? 6 : l.out_at ? 5 : l.packed_at ? (o.way === 'pickup' ? 5 : 4) : l.steps ? 3 : n.closed ? 2 : n.checked ? 1 : 0,
-        // A pickup address is shown once orders close, and only to the person picking up.
-        ...(o.way === 'pickup' && n.closed && l.status === 'paid' ? { porch: l.address } : {}),
+        // A pickup address shows from when orders close until the night's over, and only to the person picking up.
+        ...(o.way === 'pickup' && n.closed && !n.done && l.status === 'paid' && !l.done_at ? { porch: l.address } : {}),
       })),
       swaps: rows.filter(l => l.from_line && l.status !== 'answering').map(l => {
         const old = rows.find(x => x.id === l.from_line)!;
@@ -112,29 +116,31 @@ function track(t: Town, me: Row) {
       }),
     };
   });
-  return { night: nightView(n), current: !n.done, orders, options: n.closed ? [] : dishes(t, n.id).filter(d => d.status === 'on' && d.left > 0) };
+  return { night: nightView(n), current: !n.done, tonight: dateOf(t.now()) === n.date, orders, options: n.closed ? [] : dishes(t, n.id).filter(d => d.status === 'on' && d.left > 0) };
 }
 
 /** The menu a cook's screens are about: tonight's if they're on it, else the latest one. */
 const menuOf = (t: Town, c: Row) => {
   const n = t.night()!;
-  return t.one('SELECT * FROM menus WHERE cook_id=? AND night_id=?', c.id, n.id) ?? t.one('SELECT m.* FROM menus m JOIN nights n ON n.id=m.night_id WHERE m.cook_id=? ORDER BY n.date DESC LIMIT 1', c.id);
+  return t.one("SELECT m.* FROM menus m JOIN nights n ON n.id=m.night_id WHERE m.cook_id=? ORDER BY m.night_id=? AND m.status!='off' DESC, n.date DESC, m.id DESC LIMIT 1", c.id, n.id);
 };
+/** The whole night's money for this cook, a menu they took down and put back included. */
 function books(t: Town, m: Row) {
-  const p = t.one('SELECT coalesce(sum(amount*taken),0) got, coalesce(sum(fee*taken),0) fees, coalesce(sum(CASE WHEN status=\'void\' THEN amount*taken ELSE 0 END),0) undone FROM payments WHERE menu_id=?', m.id)!;
-  const back = p.undone + t.one('SELECT coalesce(sum(r.amount),0) n FROM refunds r JOIN lines l ON l.id=r.line_id WHERE l.menu_id=?', m.id)!.n;
+  const all = 'menu_id IN (SELECT id FROM menus WHERE night_id=? AND cook_id=?)';
+  const p = t.one('SELECT coalesce(sum(amount*taken),0) got, coalesce(sum(fee*taken),0) fees, coalesce(sum(CASE WHEN status=\'void\' THEN amount*taken ELSE 0 END),0) undone FROM payments WHERE ' + all, m.night_id, m.cook_id)!;
+  const back = p.undone + t.one('SELECT coalesce(sum(r.amount),0) n FROM refunds r JOIN lines l ON l.id=r.line_id WHERE l.' + all, m.night_id, m.cook_id)!.n;
   return { got: p.got, back, fees: p.fees, spent: m.spent, plates: t.sold(m.id), kept: p.got - back - p.fees - (m.spent ?? 0) };
 }
 function kitchen(t: Town, c: Row) {
   const n = t.night()!, m = menuOf(t, c), night = m && t.one('SELECT * FROM nights WHERE id=?', m.night_id)!;
-  const d = DISHES.find(d => d.id === c.id), plan = planOf(c.id), sold = m ? t.sold(m.id) : 0;
+  const d = launchDish(c), plan = planOf(c), sold = m ? t.sold(m.id) : 0;
   const { user_id, account, customer, ...own } = c as Row;
   const past = t.one("SELECT m.*, n.date FROM menus m JOIN nights n ON n.id=m.night_id WHERE m.cook_id=? AND n.closed=1 AND m.status='on' ORDER BY n.date DESC LIMIT 1", c.id);
   const money = past ?? m;
   const canOpen = !m || (m.status === 'off' && night!.id === n.id && !n.checked) || (!!n.checked && !t.one('SELECT 1 FROM menus m JOIN nights n ON n.id=m.night_id WHERE m.cook_id=? AND n.date>?', c.id, n.date)) || !!night!.done;
   return {
-    cook: { ...own, short: shortName(c), ...art(c.id) }, missing: t.missing(c), links: LINKS, today: dateOf(t.now()), bankIsPretend: t.pay.kind === 'pretend',
-    canOpen, opensFor: shortDay(n.checked ? nightAfter(n.date) : n.date),
+    cook: { ...own, short: shortName(c), ...art(c), regEnds: regEnds(c.reg_on) }, missing: t.missing(c, paperDate(t, c)), links: LINKS, today: dateOf(t.now()), bankIsPretend: t.pay.kind === 'pretend',
+    canOpen, opensFor: shortDay(t.nextOpen()),
     night: night ? nightView(night) : nightView(n),
     menu: m ? {
       status: m.status, min: m.min, cap: m.cap, price: m.price, sold, taken: t.taken(m.id), steps: m.steps, tonight: dateOf(t.now()) === night!.date, over: !!night!.done,
@@ -147,7 +153,7 @@ function kitchen(t: Town, c: Row) {
         return { item, amount: each && sold ? `${amount} ${amount === 1 ? unit.replace(/(?<=ch)es$|s$/, '') : unit}`.trim() : '', got: !!t.one('SELECT 1 FROM shopped WHERE menu_id=? AND item=?', m.id, i) };
       }),
     } : null,
-    money: money ? { ...books(t, money), day: past ? shortDay(past.date) : night!.day, final: !!past, menuId: money.id } : null,
+    money: money ? { ...books(t, money), day: past ? shortDay(past.date) : shortDay(night!.date), final: !!past, menuId: money.id } : null,
   };
 }
 
@@ -155,11 +161,11 @@ function labels(t: Town, c: Row) {
   if (!c.reg_number) throw new Oops('Labels print once the Colorado number is in.', 403);
   const m = menuOf(t, c), n = m ? t.one('SELECT * FROM nights WHERE id=?', m.night_id)! : t.night()!;
   const boxes = (style: string) => m && n.closed ? t.one("SELECT coalesce(sum(qty),0) n FROM lines WHERE menu_id=? AND status='paid' AND style=?", m.id, style)!.n as number : 0;
-  const one = (style: string) => ({
-    style, count: boxes(style), dish: style === 'vegan' ? 'Vegan ' + c.dish : c.dish, made: n.date, ing: style === 'vegan' ? c.vegan_ing : c.ing,
+  const food = m ?? c, one = (style: string) => ({
+    style, count: boxes(style), dish: style === 'vegan' ? 'Vegan ' + food.dish : food.dish, made: n.date, ing: style === 'vegan' ? food.vegan_ing : food.ing,
     full: c.full, county: c.county, phone: c.phone, number: c.reg_number,
   });
-  return { cook: c.cook, ready: !!n.closed, day: longDay(n.date), labels: ['classic', ...(c.vegan_ing ? ['vegan'] : [])].map(one) };
+  return { cook: c.cook, ready: !!n.closed, day: longDay(n.date), labels: ['classic', ...(food.vegan_ing ? ['vegan'] : [])].map(one) };
 }
 
 const rideOf = (t: Town) => t.night()!;
@@ -167,7 +173,7 @@ function ride(t: Town, me: Row) {
   const n = rideOf(t), mine = n.rider_id === me.id;
   const base = { night: nightView(n), mine, taken: !!n.rider_id && !mine, tonight: dateOf(t.now()) === n.date };
   if (!mine || !n.closed) return { ...base, cooks: [], drops: [] };
-  const lines = t.all("SELECT l.*, m.cook_id, c.cook, c.dish, c.address kitchen, o.slot, o.address, o.way, u.name FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id JOIN orders o ON o.id=l.order_id JOIN users u ON u.id=o.user_id WHERE m.night_id=? AND l.status='paid' ORDER BY o.slot, o.id", n.id);
+  const lines = t.all("SELECT l.*, m.cook_id, c.cook, m.dish, c.address kitchen, o.slot, o.address, o.way, u.name FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id JOIN orders o ON o.id=l.order_id JOIN users u ON u.id=o.user_id WHERE m.night_id=? AND l.status='paid' ORDER BY o.slot, o.id", n.id);
   const bike = lines.filter(l => l.way === 'bike'), group = (rows: Row[], k: string) => [...Map.groupBy(rows, l => l[k]).values()];
   return {
     ...base,
@@ -179,10 +185,10 @@ function ride(t: Town, me: Row) {
       const done = ls.every(l => l.done_at), out = ls.every(l => l.out_at), by = Math.min(...ls.filter(l => l.out_at).map(l => l.out_at)) + NIGHT.tripHours * 3_600_000;
       return {
         // The address goes away once dinner's handed over.
-        id: ls[0].order_id, name: first(ls[0].name), address: done ? '' : ls[0].address, slot: ls[0].slot, done, out,
-        by: out ? by : null, late: out && !done && t.now() > by, what: ls.map(l => `${l.qty} × ${l.style === 'vegan' ? 'vegan ' : ''}${shortName({ id: l.cook_id, dish: l.dish }).toLowerCase()}`).join(', '),
+        id: ls[0].order_id, name: first(ls[0].name), address: done ? '' : ls[0].address, slot: ls[0].slot, done, out, wait: [...new Set(ls.filter(l => !l.out_at).map(l => l.cook))],
+        by: Number.isFinite(by) ? by : null, late: !done && t.now() > by, what: ls.map(l => `${l.qty} × ${l.style === 'vegan' ? 'vegan ' : ''}${shortName({ id: l.cook_id, dish: l.dish }).toLowerCase()}`).join(', '),
       };
-    }),
+    }).sort((a, b) => Number(a.done) - Number(b.done) || Number(b.out) - Number(a.out)),
   };
 }
 
@@ -191,6 +197,8 @@ function ride(t: Town, me: Row) {
 type Ask = { t: Town; me: Row; body: Row; path: string[]; url: URL };
 const cookOf = (a: Ask) => a.t.one('SELECT * FROM cooks WHERE user_id=?', a.me.id) ?? (() => { throw new Oops('You don’t have a kitchen here yet.', 403); })();
 const liveMenu = (a: Ask) => { const c = cookOf(a), m = menuOf(a.t, c); if (!m) throw new Oops('You’re not on the menu yet.'); return { c, m, n: a.t.one('SELECT * FROM nights WHERE id=?', m.night_id)! }; };
+/** The dinner this cook's papers have to cover. */
+const paperDate = (t: Town, c: Row) => { const m = menuOf(t, c), n = m && t.one('SELECT * FROM nights WHERE id=?', m.night_id)!; return (m && m.status !== 'off' && !n!.done ? n!.date : t.nextOpen()) as string; };
 const cooking = (a: Ask) => {
   const k = liveMenu(a);
   if (k.m.status !== 'on' || !k.n.closed || dateOf(a.t.now()) !== k.n.date) throw new Oops('That opens on the day you cook.');
@@ -205,8 +213,8 @@ const riding = (a: Ask) => {
 const dropLines = (t: Town, nightId: number, orderId: unknown) => {
   const ls = t.all("SELECT l.* FROM lines l JOIN orders o ON o.id=l.order_id WHERE o.id=? AND o.night_id=? AND o.way='bike' AND l.status='paid'", whole(orderId, 1, 1e12), nightId);
   if (!ls.length) throw new Oops('We can’t find that one.', 404);
-  if (!ls.every(l => l.out_at)) throw new Oops('Pick up every dish first.');
-  return { ls, late: t.now() > Math.min(...ls.map(l => l.out_at)) + NIGHT.tripHours * 3_600_000 };
+  const by = Math.min(...ls.map(l => l.out_at ?? Infinity)) + NIGHT.tripHours * 3_600_000;
+  return { ls, by, late: t.now() > by };
 };
 async function setCard(t: Town, me: Row, token: unknown) {
   if (typeof token !== 'string' || !(token in PRETEND_CARDS) || (t.pay.kind !== 'pretend' && !token.startsWith('pm_card_'))) throw new Oops('Pick one of the pretend cards.', 400);
@@ -235,16 +243,16 @@ const GET: Record<string, (a: Ask) => unknown> = {
 
 const POST: Record<string, (a: Ask) => unknown> = {
   'me': async ({ t, me, body }) => {
-    if (body.address !== undefined) t.all('UPDATE users SET address=? WHERE id=?', text(body.address, 120, 'Where should the bike go?'), me.id);
+    if (body.address !== undefined) t.all('UPDATE users SET address=? WHERE id=?', text(body.address, 120, 'Where should the bike go?', 1, 'address'), me.id);
     if (body.card !== undefined) await setCard(t, me, body.card);
   },
   'order': async ({ t, me, body }) => {
     if (typeof body.key !== 'string' || !/^[\w-]{8,64}$/.test(body.key) || !Array.isArray(body.items) || !body.items.length || body.items.length > 40) throw new Oops('Your plate’s empty.', 400);
     if (!['bike', 'pickup'].includes(body.way) || !NIGHT.slots.includes(body.slot)) throw new Oops('Pick a way and a time.', 400);
-    const items = body.items.map((i: Row) => ({ cook: text(i?.cook, 60), style: i.style === 'vegan' ? 'vegan' : 'classic', qty: whole(i.qty, 1, MENU.capHigh) }));
+    const items = body.items.map((i: Row) => ({ cook: text(i?.cook, 60), menu: whole(i.menu, 1, 1e12), style: i.style === 'vegan' ? 'vegan' : 'classic', qty: whole(i.qty, 1, MENU.capHigh) }));
     return t.order(me, { key: body.key, items, way: body.way, slot: body.slot, total: whole(body.total, 1, 1e8) });
   },
-  'swap': ({ t, me, body }) => t.swap(me, whole(body.line, 1, 1e12), text(body.cook, 60), body.style === 'vegan' ? 'vegan' : 'classic'),
+  'swap': ({ t, me, body }) => t.swap(me, whole(body.line, 1, 1e12), text(body.cook, 60), whole(body.menu, 1, 1e12), body.style === 'vegan' ? 'vegan' : 'classic'),
   'money-back': ({ t, me, body }) => t.moneyBack(me, whole(body.line, 1, 1e12)),
   'money-back-moved': ({ t, me, body }) => t.moneyBackMoved(me, whole(body.order, 1, 1e12)),
 
@@ -261,13 +269,13 @@ const POST: Record<string, (a: Ask) => unknown> = {
       return;
     }
     // The dollar limits here keep a year of dinners under the state's $150,000: 12 x 100 plates x $60 is $72,000.
-    t.all('UPDATE cooks SET dish=?, price=?, get=?, ing=?, has=?, county=?, meat=?, meat_ok=CASE WHEN ? THEN meat_ok ELSE 0 END WHERE id=?', dish,
-      whole(body.price, 1, MENU.priceHigh, `Pick a price from $1 to $${MENU.priceHigh}.`) * 100, text(body.get, 60, 'What does one plate get you?'), text(body.ing, 600, 'List every ingredient.'),
-      text(body.has, 120, '', 0), text(body.county, 40, 'Which county is your kitchen in?').replace(/ county$/i, ''), body.meat ? 1 : 0, body.meat ? 1 : 0, had.id);
+    t.all('UPDATE cooks SET dish=?, price=?, get=?, ing=?, has=?, county=?, meat=?, meat_ok=CASE WHEN ? THEN meat_ok ELSE 0 END, vegan_ing=CASE dish WHEN ? THEN vegan_ing ELSE \'\' END, vegan_has=CASE dish WHEN ? THEN vegan_has ELSE \'\' END WHERE id=?', dish,
+      whole(body.price, 1, MENU.priceHigh, `Pick a price from $1 to $${MENU.priceHigh}.`, 'price') * 100, text(body.get, 60, 'What does one plate get you?', 1, 'get'), text(body.ing, 600, 'List every ingredient.', 1, 'ing'),
+      text(body.has, 120, 'Name any allergens, or say None.', 1, 'has'), text(body.county, 40, 'Which county is your kitchen in?', 1, 'county').replace(/ county$/i, ''), body.meat ? 1 : 0, body.meat ? 1 : 0, dish, dish, had.id);
   },
   'kitchen/class': a => {
     const c = cookOf(a), day = text(a.body.day, 10);
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > dateOf(a.t.now())) throw new Oops('When did you finish the class?', 400);
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > dateOf(a.t.now())) throw new Oops('When did you finish the class?', 400, { field: 'day' });
     if (a.body.covers !== true) throw new Oops('Hot food needs a class that covers time and temperature.', 400);
     a.t.all('UPDATE cooks SET class_on=? WHERE id=?', day, c.id);
   },
@@ -275,13 +283,16 @@ const POST: Record<string, (a: Ask) => unknown> = {
   'kitchen/number': a => {
     const c = cookOf(a), number = text(a.body.number, 40, 'Type the number Colorado gave you.').toUpperCase(), day = text(a.body.day, 10);
     if (!c.class_on) throw new Oops('The class comes first. Colorado asks for its certificate.');
-    if (SAMPLES_ONLY && !/^SAMPLE-[A-Z0-9-]{1,30}$/.test(number)) throw new Oops('This is a practice run. Use a made-up number, like SAMPLE-0123.', 400);
-    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > dateOf(a.t.now())) throw new Oops('When did you register?', 400);
+    if (SAMPLES_ONLY && !/^SAMPLE-[A-Z0-9-]{1,30}$/.test(number)) throw new Oops('This is a practice run. Use a made-up number, like SAMPLE-0123.', 400, { field: 'number' });
+    if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > dateOf(a.t.now())) throw new Oops('When did you register?', 400, { field: 'day' });
+    if (regEnds(day) <= paperDate(a.t, c)) throw new Oops('That one runs out before dinner. Renew it with Colorado first.', 400, { field: 'day' });
     a.t.all('UPDATE cooks SET reg_number=?, reg_on=?, applied=1 WHERE id=?', number, day, c.id);
   },
   'kitchen/meat': a => { a.t.all('UPDATE cooks SET meat_ok=1 WHERE id=? AND meat=1', cookOf(a).id); },
   'kitchen/bank': async a => {
-    const c = cookOf(a), r = await a.t.pay.openAccount(c.id, c.full, a.url.origin + '/kitchen/papers');
+    const c = cookOf(a);
+    if (c.bank_ready) return {};
+    const r = await a.t.pay.openAccount(c.id, c.full, a.url.origin + '/kitchen/papers', c.account);
     a.t.all('UPDATE cooks SET account=?, bank_ready=? WHERE id=?', r.account, r.url ? 0 : 1, c.id);
     return { url: r.url };
   },
@@ -296,28 +307,28 @@ const POST: Record<string, (a: Ask) => unknown> = {
   'kitchen/spent': a => {
     const c = cookOf(a), k = kitchen(a.t, c).money;
     if (!k) throw new Oops('Nothing sold yet.');
-    a.t.all('UPDATE menus SET spent=? WHERE id=? AND cook_id=?', whole(Math.round(Number(a.body.dollars) * 100), 0, 1e7, 'How much did groceries cost?'), k.menuId, c.id);
+    a.t.all('UPDATE menus SET spent=? WHERE id=? AND cook_id=?', whole(Math.round(Number(a.body.dollars) * 100), 0, 1e7, 'How much did groceries cost?', 'dollars'), k.menuId, c.id);
   },
   'kitchen/step': a => {
-    const { c, m } = cooking(a), plan = planOf(c.id), i = whole(a.body.step, 0, plan.length - 2);
+    const { c, m } = cooking(a), plan = planOf(c), i = whole(a.body.step, 0, plan.length - 2);
     if (i !== m.steps) return; // a second press of Done changes nothing
     const hold = i === plan.length - 2;
     if (hold || plan[i][3] === 'temp') {
       const f = Number(a.body.f);
-      if (a.body.f === '' || !Number.isFinite(f) || f < 0 || f > 600) throw new Oops('What does the thermometer say?', 400);
+      if (a.body.f === '' || !Number.isFinite(f) || f < 0 || f > 600) throw new Oops('What does the thermometer say?', 400, { field: 'f' });
       a.t.all('INSERT INTO temps(menu_id, step, f, at) VALUES(?,?,?,?)', m.id, i, f, a.t.now());
-      if (hold && f < MENU.holdF) throw new Oops(`Keep it on the heat. It needs ${MENU.holdF}°F or hotter.`);
+      if (hold && f < MENU.holdF) throw new Oops(`Keep it on the heat. It needs ${MENU.holdF}°F or hotter.`, 409, { field: 'f' });
     }
     a.t.all('UPDATE menus SET steps=? WHERE id=? AND steps=?', i + 1, m.id, i);
   },
   'kitchen/pack': a => {
     const { c, m } = cooking(a), order = whole(a.body.order, 1, 1e12);
-    if (m.steps < planOf(c.id).length - 1) throw new Oops('Check the heat first.');
+    if (m.steps < planOf(c).length - 1) throw new Oops('Check the heat first.');
     a.t.all("UPDATE lines SET packed_at=? WHERE menu_id=? AND order_id=? AND status='paid' AND out_at IS NULL AND done_at IS NULL", a.body.packed === false ? null : a.t.now(), m.id, order);
   },
   'kitchen/handed': a => {
     const { m } = cooking(a);
-    a.t.all("UPDATE lines SET done_at=? WHERE menu_id=? AND order_id=? AND status='paid' AND packed_at IS NOT NULL AND done_at IS NULL AND order_id IN (SELECT id FROM orders WHERE way='pickup')", a.t.now(), m.id, whole(a.body.order, 1, 1e12));
+    a.t.all("UPDATE lines SET done_at=? WHERE menu_id=? AND order_id=? AND status='paid' AND packed_at IS NOT NULL AND order_id IN (SELECT id FROM orders WHERE way='pickup')", a.body.undo ? null : a.t.now(), m.id, whole(a.body.order, 1, 1e12));
   },
 
   'ride/take': a => {
@@ -331,31 +342,35 @@ const POST: Record<string, (a: Ask) => unknown> = {
     ls.forEach(l => a.t.all('UPDATE lines SET out_at=? WHERE id=? AND out_at IS NULL', a.t.now(), l.id));
   },
   'ride/done': a => {
-    const { ls, late } = dropLines(a.t, riding(a).id, a.body.order);
-    if (late && !ls.every(l => l.done_at)) throw new Oops('That’s past two hours, so it can’t be handed over.');
-    ls.forEach(l => a.t.all('UPDATE lines SET done_at=? WHERE id=? AND done_at IS NULL', a.t.now(), l.id));
+    const { ls, late, by } = dropLines(a.t, riding(a).id, a.body.order);
+    if (!ls.every(l => l.out_at)) throw new Oops('Pick up every dish first.');
+    if (a.body.undo) return void ls.forEach(l => a.t.all('UPDATE lines SET done_at=NULL WHERE id=?', l.id));
+    // After two hours food can't change hands, but a rider who was on time can still say so.
+    if (late && !a.body.onTime && !ls.every(l => l.done_at)) throw new Oops('That’s past two hours, so it can’t be handed over.');
+    ls.forEach(l => a.t.all('UPDATE lines SET done_at=? WHERE id=? AND done_at IS NULL', late ? by : a.t.now(), l.id));
   },
   'ride/late': a => {
-    const { ls, late } = dropLines(a.t, riding(a).id, a.body.order);
+    const { ls, late } = dropLines(a.t, riding(a).id, a.body.order), old = a.t.now() - NIGHT.tripHours * 3_600_000;
     if (!late || ls.some(l => l.done_at)) throw new Oops('There’s still time to deliver this one.');
-    a.t.tx(() => ls.forEach(l => a.t.refundLine(l.id, 'too late')));
+    a.t.tx(() => ls.forEach(l => l.out_at && l.out_at < old && a.t.refundLine(l.id, 'too late')));
   },
 };
 
-async function signUp(t: Town, body: Row) {
-  const name = text(body.name, 30, 'What’s your name?'), phone = phoneOf(body.phone), address = text(body.address, 120, 'Where do you live?');
-  if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 200) throw new Oops('Make your password eight letters or more.', 400);
+async function signUp(t: Town, body: Row, from: string) {
+  const name = text(body.name, 30, 'What’s your name?', 1, 'name'), phone = phoneOf(body.phone), address = text(body.address, 120, 'Where do you live?', 1, 'address');
+  if (typeof body.password !== 'string' || body.password.length < 8 || body.password.length > 200) throw new Oops('Make your password eight letters or more.', 400, { field: 'password' });
+  guard(t, phone, from);
   if (t.one('SELECT 1 FROM users WHERE phone=?', phone)) throw new Oops('That number already has an account. Sign in instead.');
   const salt = newSalt(), pass = await hashPass(body.password, salt);
   try { return t.one('INSERT INTO users(name, phone, salt, pass, address) VALUES(?,?,?,?,?) RETURNING *', name, phone, salt, pass, address)!; }
   catch { throw new Oops('That number already has an account. Sign in instead.'); }
 }
-async function checkPassword(t: Town, body: Row) {
+async function checkPassword(t: Town, body: Row, from: string) {
   const phone = phoneOf(body.phone), pass = typeof body.password === 'string' ? body.password.slice(0, 200) : '';
-  guard(phone);
+  guard(t, phone, from);
   const u = t.one('SELECT * FROM users WHERE phone=?', phone), hash = await hashPass(pass, u?.salt ?? 'nobody');
   if (!u?.pass || hash !== u.pass) throw new Oops('That phone and password don’t match.', 401);
-  misses.delete(phone);
+  t.all('DELETE FROM tries WHERE k=?', 'phone ' + phone);
   return u;
 }
 
@@ -372,6 +387,7 @@ export async function handle(t: Town, req: Request): Promise<Response> {
     }
     await t.tick();
     const secure = url.protocol === 'https:';
+    if (path[0] === 'desk' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Oops('Nothing here.', 404);
     if (path[0] === 'desk') return Response.json(await desk(t, req.method, path[1] ?? '', body, headers, secure), { headers });
     let me = await whoIs(t, req), out: unknown;
     if (req.method === 'GET') {
@@ -384,7 +400,8 @@ export async function handle(t: Town, req: Request): Promise<Response> {
       }
     } else if (req.method === 'POST') {
       if (name === 'sign-up' || name === 'sign-in') {
-        me = name === 'sign-up' ? await signUp(t, body) : await checkPassword(t, body);
+        const from = req.headers.get('cf-connecting-ip') ?? '';
+        me = name === 'sign-up' ? await signUp(t, body, from) : await checkPassword(t, body, from);
         headers.set('set-cookie', await signIn(t, me.id, secure));
       } else if (name === 'sign-out') {
         const token = tokenOf(req);

@@ -11,6 +11,7 @@ const as = name => app.person().be(name);
 test('signed out, there are no names, orders, addresses or phones to see', async () => {
   const p = app.person(), seen = JSON.stringify(await p.ok('town'));
   assert.ok(!/Sample (Street|Lane|Court)|555-01|Priya/.test(seen), seen.match(/.{30}(Sample (Street|Lane|Court)|555-01|Priya).{10}/)?.[0]);
+  for (const f of ['settings', 'app', 'eat', 'kitchen', 'ride', 'lib']) assert.ok(!/\b(14|27|31|8|52) Sample Lane|\d Sample Court|555-01(4[2-6]|9[01])/.test(await (await fetch(`${app.site}/${f}.js`)).text()), f + '.js has someone’s address or phone');
   for (const path of ['track', 'kitchen', 'ride', 'labels/lupe']) assert.equal((await p.raw(path)).status, 401, path);
   for (const path of ['me', 'order', 'swap', 'money-back', 'kitchen/dish', 'kitchen/drop', 'ride/take']) assert.equal((await p.raw(path, {})).status, 401, path);
 });
@@ -50,6 +51,7 @@ test('addresses: the rider from Friday until handover, pickup neighbors after cl
   assert.ok(JSON.stringify(await remy.ok('ride')).includes('Sample Street'));
   assert.ok(!JSON.stringify(await kit.ok('ride')).includes('Sample Street'));
   assert.equal((await ada.ok('track')).orders[0].lines[0].porch, '14 Sample Lane');
+  assert.ok(!JSON.stringify(await remy.ok('ride')).includes('100 Sample Street'), 'the rider doesn’t need a pickup neighbor’s address');
   assert.ok(!JSON.stringify((await lupe.ok('kitchen')).menu).includes('Sample Street'));
   assert.equal((await remy.raw('labels/lupe')).status, 200);
   assert.equal((await remy.raw('labels/ben')).status, 403, 'Ben isn’t cooking');

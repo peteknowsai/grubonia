@@ -8,8 +8,8 @@ export type Outcome = { ok: true; ref: string } | { ok: false; why: string };
 
 export interface Payments {
   kind: 'pretend' | 'stripe-test';
-  /** Opens the cook's account. `url` is where the cook finishes, if there's more to do. */
-  openAccount(cook: string, name: string, back: string): Promise<{ account: string; url?: string }>;
+  /** Opens the cook's account, or picks up the one they started. `url` is where the cook finishes, if there's more to do. */
+  openAccount(cook: string, name: string, back: string, started?: string): Promise<{ account: string; url?: string }>;
   accountReady(account: string): Promise<boolean>;
   saveCard(user: string, token: string, customer: string): Promise<{ customer: string; card: string }>;
   hold(c: Charge): Promise<Outcome>;
@@ -63,7 +63,7 @@ export class StripePayments implements Payments {
     const headers: Record<string, string> = { authorization: 'Bearer ' + this.#key };
     if (o.account) headers['stripe-account'] = o.account;
     if (o.key) headers['idempotency-key'] = o.key;
-    if (o.json) { headers['content-type'] = 'application/json'; headers['stripe-version'] = '2026-11-18.preview'; }
+    if (o.json) { headers['content-type'] = 'application/json'; headers['stripe-version'] = '2026-11-18.endive'; }
     else if (method === 'POST') headers['content-type'] = 'application/x-www-form-urlencoded';
     const query = method === 'GET' && Object.keys(body).length ? '?' + new URLSearchParams(form(body)) : '';
     const res = await this.#fetch('https://api.stripe.com' + path + query, { method, headers, body: method === 'GET' ? undefined : o.json ? JSON.stringify(body) : new URLSearchParams(form(body)).toString() });
@@ -72,14 +72,15 @@ export class StripePayments implements Payments {
     if (out.livemode === true) throw new Error('Stripe answered in live mode. Stopping.');
     return out;
   }
-  async openAccount(cook: string, name: string, back: string) {
-    const a = await this.#call('POST', '/v2/core/accounts', {
-      display_name: name, dashboard: 'full', identity: { country: 'us', entity_type: 'individual' },
+  async openAccount(cook: string, name: string, back: string, started = '') {
+    // shortcut: sample cooks have no email, so Stripe gets a made-up one. Ask for a real one before real cooks.
+    const id = started || (await this.#call('POST', '/v2/core/accounts', {
+      contact_email: cook + '@example.com', display_name: name, dashboard: 'full', identity: { country: 'us', entity_type: 'individual' },
       configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
       defaults: { currency: 'usd', responsibilities: { fees_collector: 'stripe', losses_collector: 'stripe' } },
-    }, { key: 'account:' + cook, json: true });
-    const link = await this.#call('POST', '/v1/account_links', { account: a.id, type: 'account_onboarding', refresh_url: back, return_url: back });
-    return { account: a.id as string, url: link.url as string };
+    }, { key: 'account:' + cook, json: true })).id as string;
+    const link = await this.#call('POST', '/v2/core/account_links', { account: id, use_case: { type: 'account_onboarding', account_onboarding: { configurations: ['merchant'], refresh_url: back, return_url: back } } }, { json: true });
+    return { account: id, url: link.url as string };
   }
   async accountReady(account: string) { return !!(await this.#call('GET', '/v1/accounts/' + account)).charges_enabled; }
   async saveCard(user: string, token: string, customer: string) {
@@ -93,7 +94,7 @@ export class StripePayments implements Payments {
     const card = await this.#call('POST', '/v1/payment_methods', { customer: c.customer, payment_method: c.card }, { account: c.account, key: c.key + ':card' });
     return this.#call('POST', '/v1/payment_intents', {
       amount: c.amount, currency: 'usd', payment_method: card.id, payment_method_types: ['card'],
-      capture_method: 'manual', confirm: true, off_session: true, metadata: { plate: c.group },
+      capture_method: 'manual', confirm: true, off_session: true, metadata: { plate: c.group, key: c.key },
     }, { account: c.account, key: c.key });
   }
   async hold(c: Charge): Promise<Outcome> {
@@ -113,20 +114,22 @@ export class StripePayments implements Payments {
     return { fee: pi.latest_charge?.balance_transaction?.fee ?? 0 };
   }
   async #release(c: Charge, pi: Json) {
-    if (pi.status === 'succeeded') await this.#call('POST', '/v1/refunds', { payment_intent: pi.id }, { account: c.account, key: c.key + ':undo' });
+    if (pi.status === 'succeeded') await this.#call('POST', '/v1/refunds', { payment_intent: pi.id }, { account: c.account, key: c.key + ':undo' }).catch(e => { if (e.code !== 'charge_already_refunded') throw e; });
     else if (pi.status !== 'canceled') await this.#call('POST', `/v1/payment_intents/${pi.id}/cancel`, {}, { account: c.account, key: c.key + ':cancel' });
   }
   async undo(c: Charge) {
-    let pi: Json;
     const none = { taken: false, fee: 0 };
-    try {
-      const ref = c.ref || (await this.#hold(c)).id;
-      pi = await this.#call('GET', '/v1/payment_intents/' + ref, { expand: ['latest_charge.balance_transaction'] }, { account: c.account });
-    } catch (e: any) { if (e.type === 'card_error') return none; throw e; }
+    // No ref means the answer to the hold never reached us. Look for it; never make a new one.
+    // shortcut: looks through the cook's latest 100 payments. An older stray hold falls off by itself within a week.
+    const ref = c.ref || (await this.#call('GET', '/v1/payment_intents', { limit: 100 }, { account: c.account })).data.find((p: Json) => p.metadata?.key === c.key)?.id;
+    if (!ref) return none;
+    const pi = await this.#call('GET', '/v1/payment_intents/' + ref, { expand: ['latest_charge.balance_transaction'] }, { account: c.account });
     await this.#release(c, pi);
     return pi.status === 'succeeded' ? { taken: true, fee: pi.latest_charge?.balance_transaction?.fee ?? 0 } : none;
   }
   async refund(c: Charge, key: string, amount: number) {
-    await this.#call('POST', '/v1/refunds', { payment_intent: c.ref, amount }, { account: c.account, key });
+    // Stripe forgets repeat keys after a day, so look before sending one again.
+    const sent = await this.#call('GET', '/v1/refunds', { payment_intent: c.ref, limit: 100 }, { account: c.account });
+    if (!sent.data.some((r: Json) => r.metadata?.key === key)) await this.#call('POST', '/v1/refunds', { payment_intent: c.ref, amount, metadata: { key } }, { account: c.account, key });
   }
 }

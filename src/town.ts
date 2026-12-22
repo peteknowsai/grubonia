@@ -17,14 +17,17 @@ CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, salt TEXT, pass TEXT, address TEXT NOT NULL DEFAULT '',
   customer TEXT NOT NULL DEFAULT '', card TEXT NOT NULL DEFAULT '', card_name TEXT NOT NULL DEFAULT '', rider INTEGER NOT NULL DEFAULT 0, sample INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tries(k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS cooks(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, cook TEXT NOT NULL, full TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, county TEXT NOT NULL DEFAULT '',
   dish TEXT NOT NULL, price INTEGER NOT NULL DEFAULT 0, get TEXT NOT NULL DEFAULT '', ing TEXT NOT NULL DEFAULT '', has TEXT NOT NULL DEFAULT '', vegan_ing TEXT NOT NULL DEFAULT '', vegan_has TEXT NOT NULL DEFAULT '',
   meat INTEGER NOT NULL DEFAULT 0, meat_ok INTEGER NOT NULL DEFAULT 0, min INTEGER NOT NULL, cap INTEGER NOT NULL, class_on TEXT NOT NULL DEFAULT '', applied INTEGER NOT NULL DEFAULT 0,
   reg_number TEXT NOT NULL DEFAULT '', reg_on TEXT NOT NULL DEFAULT '', account TEXT NOT NULL DEFAULT '', bank_ready INTEGER NOT NULL DEFAULT 0, sample INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS nights(id INTEGER PRIMARY KEY, date TEXT NOT NULL UNIQUE, checked INTEGER NOT NULL DEFAULT 0, closed INTEGER NOT NULL DEFAULT 0, done INTEGER NOT NULL DEFAULT 0,
   moved_from TEXT, moved_order INTEGER, rider_id INTEGER);
-CREATE TABLE IF NOT EXISTS menus(id INTEGER PRIMARY KEY, night_id INTEGER NOT NULL, cook_id TEXT NOT NULL, price INTEGER NOT NULL, min INTEGER NOT NULL, cap INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'selling' CHECK(status IN ('selling','short','on','off')), steps INTEGER NOT NULL DEFAULT 0, spent INTEGER, UNIQUE(night_id, cook_id));
+CREATE TABLE IF NOT EXISTS menus(id INTEGER PRIMARY KEY, night_id INTEGER NOT NULL, cook_id TEXT NOT NULL, dish TEXT NOT NULL, get TEXT NOT NULL, ing TEXT NOT NULL, has TEXT NOT NULL, vegan_ing TEXT NOT NULL, vegan_has TEXT NOT NULL,
+  price INTEGER NOT NULL, min INTEGER NOT NULL, cap INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'selling' CHECK(status IN ('selling','short','on','off')), steps INTEGER NOT NULL DEFAULT 0, spent INTEGER);
+CREATE UNIQUE INDEX IF NOT EXISTS menus_live ON menus(night_id, cook_id) WHERE status!='off';
 CREATE TABLE IF NOT EXISTS temps(id INTEGER PRIMARY KEY, menu_id INTEGER NOT NULL, step INTEGER NOT NULL, f REAL NOT NULL, at INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS shopped(menu_id INTEGER NOT NULL, item INTEGER NOT NULL, PRIMARY KEY(menu_id, item));
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, night_id INTEGER NOT NULL, key TEXT NOT NULL, way TEXT NOT NULL CHECK(way IN ('bike','pickup')), slot TEXT NOT NULL, address TEXT NOT NULL,
@@ -37,16 +40,21 @@ CREATE TABLE IF NOT EXISTS refunds(id INTEGER PRIMARY KEY, line_id INTEGER NOT N
 CREATE INDEX IF NOT EXISTS lines_menu ON lines(menu_id, status);
 CREATE INDEX IF NOT EXISTS lines_order ON lines(order_id);
 CREATE INDEX IF NOT EXISTS payments_order ON payments(order_id);`;
-const TABLES = ['meta', 'users', 'sessions', 'cooks', 'nights', 'menus', 'temps', 'shopped', 'orders', 'payments', 'lines', 'refunds'];
+const TABLES = ['meta', 'users', 'sessions', 'tries', 'cooks', 'nights', 'menus', 'temps', 'shopped', 'orders', 'payments', 'lines', 'refunds'];
 
-export const planOf = (cookId: string): any[][] => DISHES.find(d => d.id === cookId)?.plan ?? PLAN;
+/** The launch dish this cook is making, unless they've changed to one of their own. */
+export const launchDish = (c: Row) => DISHES.find(d => d.id === c.id && d.dish === c.dish);
+export const planOf = (c: Row): any[][] => launchDish(c)?.plan ?? PLAN;
+/** The first day a Colorado registration is no longer good. */
+export const regEnds = (day: string) => day && `${+day.slice(0, 4) + 1}${day.slice(4)}`;
 
 export class Town extends DurableObject<Env> {
   testDesk: boolean;
   pay: Payments;
   /** Payments under way right now. Anything mid-payment and not in here was cut off by a restart. */
   #work = new Map<string, Promise<void>>();
-  #settling: Promise<void> = Promise.resolve();
+  #settling: Promise<void> | null = null;
+  #again: Promise<void> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -80,6 +88,7 @@ export class Town extends DurableObject<Env> {
   }
   #nextStop() {
     const n = this.night()!, now = Date.now();
+    if (this.#waiting()) return now + 60_000; // money still has to move: try again in a minute
     return [checkAt(n.date), chooseBy(n.date), closeAt(n.date), endAt(n.date)].find(t => t > now) ?? now + 3_600_000;
   }
   night() { return this.one('SELECT * FROM nights WHERE done=0 ORDER BY date LIMIT 1'); }
@@ -96,7 +105,13 @@ export class Town extends DurableObject<Env> {
     // Once orders are closed, an alert nobody answered is money back.
     const open = this.all("SELECT l.id FROM lines l JOIN menus m ON m.id=l.menu_id JOIN nights n ON n.id=m.night_id WHERE n.closed=1 AND l.status='asking'");
     if (open.length) { open.forEach(l => this.refundLine(l.id, 'no answer')); return true; }
-    if (n.closed && now >= endAt(n.date)) { this.all('UPDATE nights SET done=1 WHERE id=?', n.id); return true; }
+    if (n.closed && now >= endAt(n.date)) {
+      // Packed for pickup means it was on the porch. Anything else not marked handed over is money back.
+      const left = this.all("SELECT l.id, l.packed_at, o.way FROM lines l JOIN orders o ON o.id=l.order_id JOIN menus m ON m.id=l.menu_id WHERE m.night_id=? AND l.status='paid' AND l.done_at IS NULL", n.id);
+      for (const l of left) if (l.packed_at && l.way === 'pickup') this.all('UPDATE lines SET done_at=? WHERE id=?', endAt(n.date), l.id); else this.refundLine(l.id, 'never came');
+      this.all('UPDATE nights SET done=1 WHERE id=?', n.id);
+      return true;
+    }
     return false;
   }
 
@@ -109,7 +124,10 @@ export class Town extends DurableObject<Env> {
       return;
     }
     // moved_order is the last order placed before the move: those neighbors can take their money back.
-    this.all('UPDATE nights SET date=?, moved_from=date, moved_order=(SELECT coalesce(max(id),0) FROM orders) WHERE id=?', nightAfter(n.date), n.id);
+    const date = nightAfter(n.date);
+    this.all('UPDATE nights SET date=?, moved_from=CASE WHEN ? THEN date END, moved_order=(SELECT coalesce(max(id),0) FROM orders) WHERE id=?', date, menus.length, n.id);
+    // A registration that runs out before the new night takes that cook off it.
+    for (const m of menus) if (this.missing(this.one('SELECT * FROM cooks WHERE id=?', m.cook_id)!, date).length) this.letGo(m);
     // Nobody's cooking this month, so an open alert has nothing to swap to. Its money goes back now.
     const back = ALL_SHORT === 'refund' ? ['paid', 'asking'] : ['asking'];
     this.all("SELECT l.id, l.status FROM lines l JOIN menus m ON m.id=l.menu_id WHERE m.night_id=?", n.id)
@@ -138,9 +156,11 @@ export class Town extends DurableObject<Env> {
   }
 
   /** Finds a menu that can take this many more plates, or says why not. */
-  #reserve(night: Row, cookId: string, qty: number) {
-    const m = this.one('SELECT m.*, c.cook, c.account FROM menus m JOIN cooks c ON c.id=m.cook_id WHERE m.night_id=? AND m.cook_id=?', night.id, cookId);
+  #reserve(night: Row, cookId: string, qty: number, seen: number) {
+    const m = this.one('SELECT m.*, c.cook, c.account FROM menus m JOIN cooks c ON c.id=m.cook_id WHERE m.night_id=? AND m.cook_id=? ORDER BY m.id DESC LIMIT 1', night.id, cookId);
     if (!m || m.status === 'off') throw new Oops(m ? `${m.cook}’s not cooking this month.` : 'That dish isn’t on the menu.');
+    // A menu's dish, words and price never change once it's up. A cook who changes them gets a new menu.
+    if (m.id !== seen) throw new Oops(`${m.cook} changed the menu. Take another look.`);
     const left = m.cap - this.taken(m.id);
     if (qty > left) throw new Oops(left > 0 ? `Only ${left} left from ${m.cook}.` : `${m.cook} just sold out.`, 409, { cook: cookId, left: Math.max(0, left) });
     return m;
@@ -152,7 +172,7 @@ export class Town extends DurableObject<Env> {
   // ---- Paying ----
 
   /** One checkout, one payment per cook. Pressing Pay twice with the same key is one order. */
-  async order(user: Row, o: { key: string; items: { cook: string; style: string; qty: number }[]; way: string; slot: string; total: number }) {
+  async order(user: Row, o: { key: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; total: number }) {
     const seen = this.one('SELECT id FROM orders WHERE user_id=? AND key=?', user.id, o.key);
     if (seen) { await this.#work.get('order' + seen.id); return this.outcome(seen.id); }
     const { id, payments } = this.tx(() => {
@@ -166,10 +186,10 @@ export class Town extends DurableObject<Env> {
       let total = 0;
       for (const cook of new Set(o.items.map(i => i.cook))) {
         const mine = o.items.filter(i => i.cook === cook), qty = mine.reduce((a, i) => a + i.qty, 0);
-        const m = this.#reserve(night, cook, qty);
+        const m = this.#reserve(night, cook, qty, mine[0].menu);
         const pid = this.#payment(id, m, qty * m.price, `grubonia:${this.#run()}:${id}:${m.id}`, user);
         for (const i of mine) {
-          if (i.style === 'vegan' && !this.one("SELECT 1 FROM cooks WHERE id=? AND vegan_ing!=''", cook)) throw new Oops('There’s no vegan version of that one.', 400);
+          if (i.style === 'vegan' && !m.vegan_ing) throw new Oops('There’s no vegan version of that one.', 400);
           this.all('INSERT INTO lines(order_id, menu_id, payment_id, style, qty, price) VALUES(?,?,?,?,?,?)', id, m.id, pid, i.style, i.qty, m.price);
         }
         payments.push(pid); total += qty * m.price;
@@ -191,7 +211,7 @@ export class Town extends DurableObject<Env> {
   #run() { let r = this.meta('run'); if (!r) this.setMeta('run', r = crypto.randomUUID().slice(0, 8)); return r; }
   outcome(orderId: number) {
     const o = this.one('SELECT status FROM orders WHERE id=?', orderId)!;
-    return { order: orderId, status: o.status, undoing: !!this.one("SELECT 1 FROM payments WHERE order_id=? AND status='undo'", orderId) };
+    return { order: orderId, status: o.status, undoing: !!this.one("SELECT 1 FROM payments WHERE order_id=? AND (status='undo' OR (status='void' AND taken=1))", orderId) };
   }
   async #track(name: string, job: () => Promise<void>) {
     const p = job().finally(() => this.#work.delete(name));
@@ -234,13 +254,13 @@ export class Town extends DurableObject<Env> {
   // ---- Answering an alert ----
 
   /** Swap one dish for another. The new cook is paid first, then the old payment goes back. */
-  async swap(user: Row, lineId: number, cookId: string, style: string) {
+  async swap(user: Row, lineId: number, cookId: string, menu: number, style: string) {
     const { line, fresh, payment } = this.tx(() => {
       const line = this.#asked(user, lineId), night = this.one('SELECT n.* FROM nights n JOIN orders o ON o.night_id=n.id WHERE o.id=?', line.order_id)!;
       if (night.closed) throw new Oops('Orders are closed. Your money’s on its way back.');
-      const m = this.#reserve(night, cookId, line.qty);
+      const m = this.#reserve(night, cookId, line.qty, menu);
       if (m.status !== 'on') throw new Oops(`${m.cook} isn’t a sure thing yet. Pick another.`);
-      if (style === 'vegan' && !this.one("SELECT 1 FROM cooks WHERE id=? AND vegan_ing!=''", cookId)) throw new Oops('There’s no vegan version of that one.', 400);
+      if (style === 'vegan' && !m.vegan_ing) throw new Oops('There’s no vegan version of that one.', 400);
       this.all("UPDATE lines SET status='answering', tries=tries+1 WHERE id=?", line.id);
       const payment = this.#payment(line.order_id, m, line.qty * m.price, `grubonia:${this.#run()}:swap:${line.id}:${line.tries + 1}`, user);
       const fresh = this.one('INSERT INTO lines(order_id, menu_id, payment_id, style, qty, price, from_line) VALUES(?,?,?,?,?,?,?) RETURNING *', line.order_id, m.id, payment, style, line.qty, m.price, line.id)!;
@@ -267,20 +287,27 @@ export class Town extends DurableObject<Env> {
     if (l.status !== 'asking') throw new Oops('You already answered this one.', 409);
     return l;
   }
-  /** The night moved a month: give back a plate bought before that. */
+  /** The night moved a month: give back a plate bought before that, until cooks are counted again. */
   moneyBackMoved(user: Row, orderId: number) {
     this.tx(() => {
-      const o = this.one('SELECT o.id, n.moved_order, n.closed FROM orders o JOIN nights n ON n.id=o.night_id WHERE o.id=? AND o.user_id=?', orderId, user.id);
+      const o = this.one('SELECT o.id, n.moved_order, n.checked FROM orders o JOIN nights n ON n.id=o.night_id WHERE o.id=? AND o.user_id=?', orderId, user.id);
       if (!o) throw new Oops('We can’t find that one.', 404);
-      if (o.closed || o.id > (o.moved_order ?? 0)) throw new Oops('This plate is set for its night.');
+      if (o.checked || o.id > (o.moved_order ?? 0)) throw new Oops('This plate is set for its night.');
       this.all("SELECT id FROM lines WHERE order_id=? AND status IN ('paid','asking')", orderId).forEach(l => this.refundLine(l.id, 'night moved'));
+      // A cook who had just made it may not have any more.
+      for (const m of this.all("SELECT * FROM menus WHERE status='on' AND id IN (SELECT menu_id FROM lines WHERE order_id=?)", orderId)) if (this.sold(m.id) < m.min) this.all("UPDATE menus SET status='selling' WHERE id=?", m.id);
     });
   }
 
   // ---- Money that still has to move ----
 
   /** Sends every refund and undoes every half-finished payment. Whatever fails is tried again next time. */
-  settle() { return this.#settling = this.#settling.then(() => this.#settle()).catch(e => console.error(e)); }
+  settle(): Promise<void> {
+    // One pass at a time, and one more for whatever turned up during it.
+    if (this.#settling) return this.#again ??= this.#settling.then(() => { this.#again = null; return this.settle(); });
+    return this.#settling = this.#settle().catch(e => console.error(e)).finally(() => { this.#settling = null; });
+  }
+  #waiting(): number { return this.one("SELECT (SELECT count(*) FROM refunds WHERE status='due') + (SELECT count(*) FROM payments WHERE status IN ('new','held','undo')) n")!.n; }
   async #settle() {
     this.tx(() => {
       for (const o of this.all("SELECT id FROM orders WHERE status='paying'")) if (!this.#work.has('order' + o.id)) {
@@ -310,23 +337,24 @@ export class Town extends DurableObject<Env> {
   missing(c: Row, nightDate?: string) {
     return [
       !(c.dish && c.price && c.get && c.ing && c.county) && 'dish', !c.class_on && 'class',
-      !(c.reg_number && (!nightDate || nightDate < `${+c.reg_on.slice(0, 4) + 1}${c.reg_on.slice(4)}`)) && 'number',
+      !(c.reg_number && (!nightDate || nightDate < regEnds(c.reg_on))) && 'number',
       !!c.meat && !c.meat_ok && 'meat', !c.bank_ready && 'bank',
     ].filter(Boolean) as string[];
   }
-  /** Puts the cook on the next night that's still filling up. */
+  /** The next night that's still filling up. */
+  nextOpen() { const n = this.night()!; return n.checked ? nightAfter(n.date) : n.date as string; }
+  /** Puts the cook on it. */
   openMenu(c: Row) {
     return this.tx(() => {
       let n = this.night()!;
-      if (n.checked) {
-        const date = nightAfter(n.date);
+      const date = this.nextOpen();
+      if (date !== n.date) {
         n = this.one('SELECT * FROM nights WHERE date=?', date) ?? this.one('INSERT INTO nights(date) VALUES(?) RETURNING *', date)!;
       }
       const missing = this.missing(c, n.date);
       if (missing.length) throw new Oops(missing[0] === 'number' ? 'Your menu opens once your Colorado number is in.' : 'Finish your papers first.', 409, { missing });
-      const had = this.one('SELECT status FROM menus WHERE night_id=? AND cook_id=?', n.id, c.id);
-      if (had && had.status !== 'off') throw new Oops('You’re already on the menu.');
-      this.all("INSERT INTO menus(night_id, cook_id, price, min, cap) VALUES(?,?,?,?,?) ON CONFLICT DO UPDATE SET price=excluded.price, min=excluded.min, cap=excluded.cap, status='selling'", n.id, c.id, c.price, c.min, c.cap);
+      if (this.one("SELECT 1 FROM menus WHERE night_id=? AND cook_id=? AND status!='off'", n.id, c.id)) throw new Oops('You’re already on the menu.');
+      this.all('INSERT INTO menus(night_id, cook_id, dish, get, ing, has, vegan_ing, vegan_has, price, min, cap) VALUES(?,?,?,?,?,?,?,?,?,?,?)', n.id, c.id, c.dish, c.get, c.ing, c.has, c.vegan_ing, c.vegan_has, c.price, c.min, c.cap);
       return n;
     });
   }
@@ -370,14 +398,16 @@ export class Town extends DurableObject<Env> {
     const cooks = this.all(`${app('m.cook_id')}, c.cook name, c.account FROM payments p JOIN menus m ON m.id=p.menu_id JOIN cooks c ON c.id=m.cook_id GROUP BY m.cook_id ORDER BY c.cook`).map(r => {
       const b = bank?.find((x: Row) => x.account === r.account) ?? { taken: 0, refunded: 0, fees: 0 };
       return {
-        name: r.name, charged: r.charged, back: r.back, fees: r.fees, spent: this.one('SELECT coalesce(sum(spent),0) n FROM menus WHERE cook_id=?', r.who)!.n,
+        name: r.name, account: r.account, charged: r.charged, back: r.back, fees: r.fees, spent: this.one('SELECT coalesce(sum(spent),0) n FROM menus WHERE cook_id=?', r.who)!.n,
         plates: this.one(`SELECT coalesce(sum(qty*l.price),0) n FROM lines l JOIN menus m ON m.id=l.menu_id WHERE m.cook_id=? AND l.${live}`, r.who)!.n,
-        bank: !bank || (b.taken === r.charged && b.refunded === r.back && b.fees === r.fees),
+        bank: bank && (b.taken === r.charged && b.refunded === r.back && b.fees === r.fees),
       };
     });
-    const waiting = this.one("SELECT (SELECT count(*) FROM refunds WHERE status='due') + (SELECT count(*) FROM payments WHERE status IN ('new','held','undo')) n")!.n;
+    const waiting = this.#waiting();
     const held = bank ? await this.bank().held() : 0;
-    const ok = !waiting && !held && neighbors.every(n => n.charged - n.back === n.plates) && cooks.every(c => c.bank && c.charged - c.back === c.plates);
+    // Money at the bank that no cook here knows about, or an alert left open after closing, is a mistake too.
+    const stray = bank?.some(b => b.taken && !cooks.some(c => c.account === b.account)), stuck = this.one("SELECT 1 FROM lines l JOIN menus m ON m.id=l.menu_id JOIN nights n ON n.id=m.night_id WHERE n.closed=1 AND l.status='asking'");
+    const ok = !waiting && !held && !stray && !stuck && neighbors.every(n => n.charged - n.back === n.plates) && cooks.every(c => c.bank !== false && c.charged - c.back === c.plates);
     return { ok, waiting, held, neighbors, cooks };
   }
 }

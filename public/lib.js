@@ -15,7 +15,7 @@ export const hour = s => { const [h, m] = s.split(':'); return `${h % 12 || 12}:
 export const st = (name, { alt = '', cls = '', r = 0, css = '' } = {}) => html`<img class="st ${cls}" style="--r:${r}deg;${css}" src="/s/${name}.webp" alt="${alt}" draggable="false">`;
 export const pic = d => d.sticker ?? 'pot';
 export const bar = (sold, min, cap) => html`<span class="bar" aria-hidden="true"><i style="width:${Math.min(100, sold / cap * 100)}%"></i><u style="left:${Math.min(100, min / cap * 100)}%"></u></span>`;
-export const head = (to = '/', title = 'Grubonia') => html`<div class="head"><a href="${to}" aria-label="Back to ${title}"><span aria-hidden="true">←</span>${title}</a></div>`;
-export const dock = body => html`<div class="dock"><div>${body}</div></div>`;
-export const oops = message => message && html`<div class="oops" role="alert">${message}</div>`;
+export const head = (to = '/', title = 'Grubonia') => html`<nav class="head" aria-label="Back"><a href="${to}" aria-label="Back to ${title}"><span aria-hidden="true">←</span>${title}</a></nav>`;
+export const dock = body => html`<div class="dock" role="region" aria-label="Next"><div>${body}</div></div>`;
+export const oops = message => message && html`<div class="oops" id="oops" role="alert" tabindex="-1">${message}</div>`;
 export const field = (label, name, { type = 'text', value = '', hint = '', max = 60, holder = '', auto = 'off', mode = '', required = true } = {}) => html`<label class="field">${label}<input name="${name}" type="${type}" maxlength="${max}" value="${value}" placeholder="${holder}" autocomplete="${auto}" ${mode && html`inputmode="${mode}"`} ${required && html`required`}>${hint && html`<small>${hint}</small>`}</label>`;

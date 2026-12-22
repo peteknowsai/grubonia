@@ -6,8 +6,8 @@ import * as rider from '/ride.js';
 import { hour } from '/lib.js';
 
 const CART = 'grubonia.plate', $ = s => document.querySelector(s);
-const freshCart = () => ({ items: {}, way: 'bike', slot: '6:00', key: crypto.randomUUID() });
-const readCart = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.key ? c : freshCart(); } catch { return freshCart(); } };
+const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', key: crypto.randomUUID() });
+const readCart = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.menus && c.key ? c : freshCart(); } catch { return freshCart(); } };
 const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: {}, startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)); } catch { /* private window: the plate lasts until the tab closes */ } };
 
@@ -25,7 +25,7 @@ async function ask(path, body) {
 
 // ---- Screens ----
 
-const TITLES = { '': 'A taste of your town', plate: 'My plate', pay: 'Pay', track: 'My dinner', 'sign-in': 'Sign in', cooks: 'Cook with us', kitchen: 'My kitchen', see: 'A cook’s kitchen', ride: 'My ride', labels: 'Labels', desk: 'Test desk' };
+const TITLES = { plate: 'My plate', pay: 'Pay', track: 'My dinner', 'sign-in': 'Sign in', cooks: 'Cook with us', ride: 'My ride', labels: 'Labels', desk: 'Test desk' };
 const DATA = { track: () => 'track', kitchen: () => 'kitchen', ride: () => 'ride', labels: id => 'labels/' + id, desk: () => 'desk' };
 const place = () => { const [a = '', b = '', c] = location.pathname.split('/').slice(1); return { a, b, c }; };
 const view = () => {
@@ -49,7 +49,20 @@ const view = () => {
   }
 };
 
-let shown = '', shownAt = '', sent = '';
+let shown = '', shownAt = '', sent = '', told = '';
+const TABS = { papers: 'Papers', sell: 'Sell', cook: 'Cook', earned: 'Earned' };
+const titleOf = () => {
+  const { a, b } = place(), dish = a === 'dish' && S.town?.dishes.find(d => d.id === b)?.dish;
+  if (a === 'kitchen' || a === 'see') return `${TABS[b || 'papers'] ?? 'Not found'}, ${a === 'see' ? 'a cook’s' : 'my'} kitchen, Grubonia`;
+  return a ? `${dish || TITLES[a] || 'Not found'}, Grubonia` : 'Grubonia, a taste of your town';
+};
+/** Puts the keyboard back where it was, or at the top of what's new if that's gone. */
+function refocus(key) {
+  const was = key && $(`#view ${key}`), to = (S.oops && $('.oops')) || (was && !was.disabled ? was : $('#view h1'));
+  if (!to) return;
+  if (to.matches('h1')) { to.tabIndex = -1; to.style.outline = 'none'; }
+  to.focus({ preventScroll: true });
+}
 /** Everything typed on this screen, and a way to put it back after a redraw. A form that was just saved starts fresh. */
 function typed() {
   if (shownAt !== location.pathname) return () => {};
@@ -57,14 +70,19 @@ function typed() {
   const changed = all.filter(([, value, checked, was, wasChecked]) => value !== was || checked !== wasChecked);
   return () => { for (const [q, value, checked] of changed) { const e = $(q); if (e) { if (/radio|checkbox/.test(e.type)) e.checked = checked; else e.value = value; } } };
 }
-const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
+const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.getAttribute('form') ? `[form="${el.getAttribute('form')}"]` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
 /** Draws the screen if it changed, keeping the keyboard where it was. */
 function draw() {
   const next = String(view());
   if (next === shown) return;
   const had = document.activeElement, key = keyOf(had), putBack = typed();
-  $('#view').innerHTML = shown = next; shownAt = location.pathname; putBack();
-  if (key && had !== document.activeElement) $(`#view ${key}`)?.focus({ preventScroll: true });
+  $('#view').innerHTML = shown = next; putBack();
+  document.title = titleOf();
+  if (key && !S.busy && had !== document.activeElement) refocus(key);
+  // Read out what changed, but not a screen someone just opened: its heading gets the focus.
+  const news = [...document.querySelectorAll('#view [data-say]')].map(e => e.textContent).join('. ');
+  if (news !== told && shownAt === location.pathname) say(news);
+  told = news; shownAt = location.pathname;
 }
 const say = words => { $('#say').textContent = words; };
 
@@ -91,18 +109,16 @@ async function load(quiet) {
 /** Someone else may have bought the last ones: the plate never holds more than what's left. */
 function trimCart() {
   if (!S.town) return;
-  const left = Object.fromEntries(S.town.dishes.map(d => [d.id, eat.canAdd(d, S.town.night) ? d.left : 0]));
+  const left = Object.fromEntries(S.town.dishes.map(d => [d.id, eat.canAdd(d, S.town.night) && d.menu === S.cart.menus[d.id] ? d.left : 0]));
   let changed = '';
   for (const k of Object.keys(S.cart.items)) {
     const id = k.split(':')[0], n = Math.min(S.cart.items[k], left[id] ?? 0);
-    if (n < S.cart.items[k]) { const d = S.town.dishes.find(d => d.id === id); changed = n ? `Only ${n} left from ${d.cook}.` : `${d ? `${d.short} from ${d.cook}` : 'That dish'} is gone, so we took it off your plate.`; }
+    if (n < S.cart.items[k]) { const d = S.town.dishes.find(d => d.id === id); changed = n ? `Only ${n} left from ${d.cook}.` : d && eat.canAdd(d, S.town.night) && d.menu !== S.cart.menus[id] ? `${d.cook} changed the menu, so we cleared that off your plate.` : `${d ? `${d.short} from ${d.cook}` : 'That dish'} is gone, so we took it off your plate.`; }
     if (n > 0) { S.cart.items[k] = n; left[id] -= n; } else delete S.cart.items[k];
   }
   if (changed) { if (!S.town.night.closed) S.oops = changed; saveCart(); }
 }
 async function show() {
-  const { a } = place();
-  document.title = (TITLES[a] ?? S.town?.dishes.find(d => d.id === place().b)?.dish ?? 'Grubonia') + (a ? ', Grubonia' : ' | Grubonia');
   if (await load()) { scrollTo(0, 0); const h = $('#view h1, #view h2'); if (h && shown.length && show.moved) { h.tabIndex = -1; h.style.outline = 'none'; h.focus({ preventScroll: true }); } show.moved = true; }
 }
 function go(to, swap) {
@@ -115,27 +131,34 @@ addEventListener('popstate', () => { Object.assign(S, { q: 1, oops: '', copied: 
 /** Runs one action at a time, shows what went wrong, and refreshes. */
 async function act(job, form = '') {
   if (S.busy) return;
+  const at = location.pathname, key = keyOf(document.activeElement);
+  let wrong = '';
   S.busy = true; S.oops = ''; draw();
-  try { await job(); sent = form; } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; }
+  try { await job(); sent = form; } catch (e) { if (e.status === 401 && place().a !== 'sign-in') { S.busy = false; return go('/sign-in?to=' + encodeURIComponent(location.pathname)); } S.oops = e.message; wrong = e.field; }
   S.busy = false;
   if (DATA[place().a]) { const words = S.oops; await load(true); S.oops ||= words; }
   trimCart(); draw();
   sent = '';
+  if (at !== location.pathname) return;
+  const bad = wrong && $(`#view [name="${wrong}"]`);
+  if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'oops'); bad.focus({ preventScroll: true }); }
+  else if (S.oops || document.activeElement === document.body) refocus(key);
   if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
 }
 
 // ---- Buttons ----
 
-const change = (key, n) => { S.oops = ''; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else delete S.cart.items[key]; trimCart(); saveCart(); };
-async function pay() {
-  const lines = eat.cartLines(S), body = { key: S.cart.key, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: lines.map(l => ({ cook: l.d.id, style: l.style, qty: l.qty })) };
+const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0) S.cart.menus[d.id] ??= d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
+/** Exactly what's on the screen when Pay is pressed. If a cook changes it meanwhile, the server says so and nobody's charged. */
+const onScreen = () => ({ key: S.cart.key, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: S.cart.menus[l.d.id], style: l.style, qty: l.qty })) });
+async function pay(body) {
   let r;
   try { r = await ask('order', body); }
   catch (e) { if (e.offline) throw new Error('We lost the connection. Press Pay again. You won’t be charged twice.'); throw e; }
   if (r.status !== 'paid') {
     // The old key belongs to the failed try. A new one lets them try again.
     S.cart.key = crypto.randomUUID(); saveCart();
-    throw new Error(r.undoing ? 'That didn’t go through. Any charge is being undone.' : 'That card didn’t go through. You weren’t charged.');
+    throw new Error(r.undoing ? 'That didn’t go through. Anything we charged is going back to your card.' : 'That card didn’t go through. You weren’t charged.');
   }
   S.cart = { ...freshCart(), way: S.cart.way, slot: S.cart.slot }; saveCart();
   S.busy = false;
@@ -151,8 +174,8 @@ const DO = {
   count: d => { change(d.key, +d.n); draw(); said(d.key); },
   way: d => { S.cart.way = d.v; saveCart(); draw(); },
   slot: d => { S.cart.slot = d.v; saveCart(); draw(); },
-  pay: () => { const { me } = S.town; if (!me || !me.card || (S.cart.way === 'bike' && !me.address)) return go('/pay'); act(pay); },
-  swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, style: d.style })),
+  pay: () => { const { me } = S.town; if (!me || !me.card || (S.cart.way === 'bike' && !me.address)) return go('/pay'); const body = onScreen(); act(() => pay(body)); },
+  swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, menu: +d.menu, style: d.style })),
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
   signOut: () => act(async () => { await ask('sign-out', {}); S.cart = freshCart(); S.form = {}; saveCart(); }),
@@ -172,10 +195,10 @@ const DO = {
   },
   shop: (d, el) => act(() => ask('kitchen/shop', { item: +d.i, got: el.checked })),
   pack: (d, el) => act(() => ask('kitchen/pack', { order: +d.order, packed: el.checked })),
-  handed: d => act(() => ask('kitchen/handed', { order: +d.order })),
+  handed: d => act(() => ask('kitchen/handed', { order: +d.order, undo: !!d.undo })),
   take: () => act(() => ask('ride/take', {})),
   got: d => act(() => ask('ride/got', { cook: d.cook })),
-  done: d => act(() => ask('ride/done', { order: +d.order })),
+  done: d => act(() => ask('ride/done', { order: +d.order, undo: !!d.undo, onTime: !!d.ontime })),
   late: d => act(() => ask('ride/late', { order: +d.order })),
   print: () => print(),
   clock: () => act(() => ask('desk/clock', { to: 'next' })),
@@ -188,14 +211,15 @@ const next = () => { const to = new URLSearchParams(location.search).get('to'); 
 const FORMS = {
   signIn: f => act(async () => { await ask('sign-in', f); S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
+    const body = onScreen();
     return act(async () => {
       if (!S.town.me) await ask('sign-up', f);
       await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card });
-      await pay();
+      await pay(body);
     });
   },
   start: f => { S.form = { ...S.form, ...f }; return S.town.me ? act(newKitchen) : go('/cooks/you'); },
-  you: f => { S.form = { ...S.form, ...f }; return act(async () => { if (!S.town.me) await ask('sign-up', S.form); await newKitchen(); }); },
+  you: f => { const { password, ...rest } = f; S.form = { ...S.form, ...rest }; return act(async () => { if (!S.town.me) await ask('sign-up', { ...S.form, password }); await newKitchen(); }); },
   dish: f => paper('dish', { ...f, price: Number(f.price), meat: !!f.meat }),
   class: f => paper('class', { day: f.day, covers: !!f.covers }),
   number: f => paper('number', f),
@@ -213,6 +237,7 @@ async function newKitchen() {
 
 // The tour is for looking: its buttons don't do anything but copy.
 const looking = name => place().a === 'see' && name !== 'copy';
+const justLooking = () => { S.oops = 'You’re just looking. Start with your own dish and these are yours.'; draw(); $('.oops')?.scrollIntoView({ block: 'center' }); };
 let dragged = 0;
 document.addEventListener('click', e => {
   const link = e.target.closest('a[href]');
@@ -224,9 +249,10 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button,input[data-do]');
   if (!b || b.disabled) return;
   if (b.dataset.drag) { if (Date.now() - dragged > 400) DO.plus({ key: b.dataset.drag }); return; }
-  if (b.dataset.do && !looking(b.dataset.do)) DO[b.dataset.do](b.dataset, b);
+  if (b.dataset.do && looking(b.dataset.do)) { if (b.type === 'checkbox') b.checked = !b.checked; return justLooking(); }
+  if (b.dataset.do) DO[b.dataset.do](b.dataset, b);
 });
-document.addEventListener('submit', e => { e.preventDefault(); const name = e.target.dataset.form; if (name && !looking(name)) FORMS[name](Object.fromEntries(new FormData(e.target))); });
+document.addEventListener('submit', e => { e.preventDefault(); const name = e.target.dataset.form; if (name && looking(name)) return justLooking(); if (name) FORMS[name](Object.fromEntries(new FormData(e.target))); });
 
 // ---- Dragging a sticker onto the plate ----
 

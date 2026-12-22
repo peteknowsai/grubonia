@@ -9,7 +9,7 @@ beforeEach(() => desk.ok('desk/start', { scene: 'selling' }));
 const as = name => app.person().be(name);
 const withCard = async (name, card = 'pm_card_visa') => { const p = await as(name); await p.ok('me', { card }); return p; };
 const books = async () => { const d = await desk.ok('desk'); assert.ok(d.audit.ok, JSON.stringify(d.audit)); return d.audit; };
-const row = (a, name) => a.neighbors.find(n => n.name.startsWith(name));
+const row = (a, name, who = 'neighbors') => a[who].find(n => n.name.startsWith(name));
 const alertOf = async p => (await p.ok('track')).orders.flatMap(o => o.lines).find(l => l.asking);
 
 test('two people press Pay for the last plate: one gets it', async () => {
@@ -64,6 +64,68 @@ test('a price the neighbor didn’t see is never charged', async () => {
   await books();
 });
 
+test('a cook who changes the dish or the price gets a new menu: an old plate is never charged for it', async () => {
+  const ada = await withCard('Ada'), ben = await as('Ben'), had = dish(await ada.ok('town'), 'ben').menu;
+  const change = async (name, price) => {
+    await ben.ok('kitchen/drop', {});
+    await ben.ok('kitchen/dish', { dish: name, price, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false });
+    await ben.ok('kitchen/open', {});
+  };
+  await change('Shrimp bisque', 17);
+  const pay = (menu, total) => ada.raw('order', { key: crypto.randomUUID(), way: 'bike', slot: '6:00', total, items: [{ cook: 'ben', menu, style: 'classic', qty: 1 }] });
+  assert.equal((await pay(had, 1700)).status, 409, 'same price, different dish');
+  await change('Shrimp bisque', 59);
+  assert.equal((await pay(had, 5900)).status, 409, 'different price');
+  const now = dish(await ada.ok('town'), 'ben');
+  assert.deepEqual([now.price, now.sold, now.sticker], [5900, 0, null], 'the old picture doesn’t follow the new dish');
+  assert.equal((await pay(now.menu, 5900)).status, 'paid');
+  assert.ok((await alertOfAnyone()).some(l => l.short === 'Ramen'), 'people asked about the ramen still see ramen');
+  await books();
+  async function alertOfAnyone() { const out = []; for (const n of ['Priya', 'Sam', 'June', 'Theo', 'Rosa', 'Walt', 'Imani', 'Gus', 'Lena', 'Otis', 'Mei', 'Hank', 'Nell', 'Ravi', 'Cora', 'Abe', 'Dot', 'Felix', 'Wren', 'Ines', 'Joan', 'Kip', 'Lou']) out.push(...(await (await as(n)).ok('track')).orders.flatMap(o => o.lines.filter(l => l.asking))); return out; }
+});
+
+test('dinner that never came is money back at midnight; a pickup left on the porch isn’t', async () => {
+  const ada = await withCard('Ada'), lupe = await as('Lupe');
+  const { order } = await ada.order({ lupe: 1, eleni: 1 }, { way: 'pickup' });
+  await until(desk, '2027-06-06', 17, 20);
+  for (const f of [160, 0, 0, 150]) await lupe.ok('kitchen/step', { step: (await lupe.ok('kitchen')).menu.steps, f });
+  await lupe.ok('kitchen/pack', { order });
+  await until(desk, '2027-06-07', 9);
+  const a = await books(), A = row(a, 'Ada');
+  assert.deepEqual([A.charged, A.back, A.plates], [3300, 1800, 1500]);
+  assert.equal(a.neighbors.reduce((n, x) => n + x.plates, 0), 1500, 'nobody else pays for a dinner that wasn’t made');
+  assert.ok(!JSON.stringify(await ada.ok('track')).includes('Sample Lane'), 'the porch address goes away after the night');
+});
+
+test('money back after a move can’t leave a cook on with too few plates', async () => {
+  await desk.ok('desk/start', { scene: 'quiet' }); await next(desk);
+  const lupe = await as('Lupe'), eleni = await as('Eleni'), { menu } = await lupe.ok('kitchen');
+  await eleni.ok('kitchen/numbers', { min: 6, cap: 24 });
+  await lupe.ok('kitchen/numbers', { min: menu.sold, cap: menu.cap });
+  assert.equal((await lupe.ok('kitchen')).menu.status, 'on');
+  const names = (await lupe.ok('kitchen')).menu.orders, one = await as(names[0].name);
+  await one.ok('money-back-moved', { order: names[0].id });
+  assert.equal((await lupe.ok('kitchen')).menu.status, 'selling');
+  await next(desk);
+  const last = names.at(-1);
+  assert.equal((await (await as(last.name)).raw('money-back-moved', { order: last.id })).status, 409, 'not once cooks are counted');
+  await books();
+});
+
+test('a registration that runs out before the new night takes the cook off, with money back', async () => {
+  await desk.ok('desk/start', { scene: 'quiet' });
+  const lupe = await as('Lupe');
+  await until(desk, '2028-02-06', 12); // the night before this one moves to March 5; Lupe registered February 20, 2027
+  await until(desk, '2028-02-28', 12);
+  const k = await lupe.ok('kitchen');
+  assert.ok(k.missing.includes('number')); assert.equal(k.menu.status, 'off');
+  assert.equal((await lupe.raw('kitchen/open', {})).status, 409);
+  assert.equal((await lupe.raw('kitchen/number', { number: 'SAMPLE-0001', day: '2027-02-20' })).status, 400);
+  await lupe.ok('kitchen/number', { number: 'SAMPLE-0001', day: '2028-02-21' });
+  await lupe.ok('kitchen/open', {});
+  assert.equal(row(await books(), 'Lupe', 'cooks').plates, 0);
+});
+
 test('swaps to a dearer and a cheaper dish; the difference is right to the dollar', async () => {
   const ada = await withCard('Ada'), sam = await withCard('Sam');
   await ada.order({ ben: 2 }); await sam.order({ ben: 1 });
@@ -97,7 +159,8 @@ test('two devices answer one alert at once: one answer counts', async () => {
     await desk.ok('desk/start', { scene: 'selling' });
     const phone = await withCard('Ada'), laptop = await as('Ada');
     await phone.order({ ben: 1 }); await next(desk, 2);
-    const line = (await alertOf(phone)).id;
+    const line = (await alertOf(phone)).id, { town } = await phone.ok('town');
+    for (const x of [first, second]) if (x[1].cook) x[1].menu = town.dishes.find(d => d.id === x[1].cook).menu;
     const got = await Promise.all([phone.raw(first[0], { line, ...first[1] }), laptop.raw(second[0], { line, ...second[1] })]);
     assert.deepEqual(got.map(r => r.status).sort(), [200, 409]);
     await books();
@@ -174,7 +237,8 @@ test('cutoff during a swap: nobody loses a plate or a dollar', async () => {
   const ada = await withCard('Ada');
   await ada.order({ ben: 1 }); await next(desk, 2);
   const line = (await alertOf(ada)).id;
-  await Promise.all([ada.raw('swap', { line, cook: 'eleni' }), until(desk, '2027-06-04', 21)]);
+  const menu = dish(await ada.ok('town'), 'eleni').menu;
+  await Promise.all([ada.raw('swap', { line, cook: 'eleni', menu }), until(desk, '2027-06-04', 21)]);
   const A = row(await books(), 'Ada');
   assert.ok([0, 1800].includes(A.plates)); assert.equal(A.charged - A.back, A.plates);
 });

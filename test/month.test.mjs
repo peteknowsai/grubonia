@@ -134,6 +134,30 @@ test('past two hours, food goes back and so does the money', async () => {
   assert.equal((await remy.raw('ride/late', { order: d.id })).status, 409);
   await until(desk, '2027-06-06', 19, 1);
   assert.equal((await remy.raw('ride/done', { order: d.id })).status, 409);
+  await remy.ok('ride/done', { order: d.id, onTime: true });
+  assert.ok(!(await remy.ok('ride')).drops.find(x => x.id === d.id && !x.done), 'a rider who was on time can still say so');
+  await remy.ok('ride/done', { order: d.id, undo: true });
   await remy.ok('ride/late', { order: d.id });
   assert.ok((await desk.ok('desk')).audit.ok);
+});
+
+test('one dish waiting on a slow kitchen: the late one is money back, the other still goes', async () => {
+  await desk.ok('desk/start', { scene: 'selling' });
+  const lupe = await app.person().be('Lupe'), eleni = await app.person().be('Eleni'), remy = await app.person().be('Remy'), ada = await app.person().be('Ada');
+  await ada.ok('me', { card: 'pm_card_visa' });
+  const { order } = await ada.order({ lupe: 1, eleni: 1 });
+  await remy.ok('ride/take', {}); await until(desk, '2027-06-06', 17);
+  const pack = async (cook, f = 170) => { const k = (await cook.ok('kitchen')).menu; for (let s = 0; s < k.plan.length - 1; s++) await cook.ok('kitchen/step', { step: s, f }); for (const o of k.orders) await cook.ok('kitchen/pack', { order: o.id }); };
+  await pack(lupe); await remy.ok('ride/got', { cook: 'lupe' });
+  await until(desk, '2027-06-06', 19, 30);
+  assert.equal((await remy.ok('ride')).drops.find(d => d.id === order).late, true);
+  await remy.ok('ride/late', { order });
+  await pack(eleni); await remy.ok('ride/got', { cook: 'eleni' }); await remy.ok('ride/done', { order });
+  const { audit } = await desk.ok('desk'), a = audit.neighbors.find(n => n.name === 'Ada Sample');
+  assert.ok(audit.ok); assert.deepEqual([a.charged, a.back], [3300, 1500]);
+});
+
+test('a town with no cooks doesn’t say dinner moved', async () => {
+  await desk.ok('desk/start', { scene: 'papers' }); await until(desk, '2027-06-01', 9);
+  assert.equal((await desk.ok('town')).town.night.moved, null);
 });

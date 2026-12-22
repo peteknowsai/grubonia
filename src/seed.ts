@@ -9,6 +9,8 @@ export const SCENES: Record<string, string> = {
   papers: 'Five cooks, no papers yet',
   quiet: 'A slow month, nobody fills up',
 };
+// Kept out of public/settings.js: a cook's phone and address are nobody else's business.
+const HOMES: Record<string, [phone: string, address: string]> = { lupe: ['970-555-0142', '14 Sample Lane'], eleni: ['970-555-0143', '27 Sample Lane'], noi: ['970-555-0144', '31 Sample Lane'], marisol: ['970-555-0145', '8 Sample Lane'], ben: ['970-555-0146', '52 Sample Lane'] };
 const PASSWORD = 'sample-dinner';
 const NEIGHBORS = 'Ada Priya Sam June Theo Rosa Walt Imani Gus Lena Otis Mei Hank Nell Ravi Cora Abe Dot Felix Wren Ines Joan Kip Lou'.split(' ');
 const SOLD: Record<string, Record<string, number>> = {
@@ -25,9 +27,9 @@ export async function seed(t: Town, scene: string) {
   const person = (name: string, phone: string, address: string, rider = 0) =>
     t.one('INSERT INTO users(name, phone, salt, pass, address, rider) VALUES(?,?,?,?,?,?) RETURNING *', name, phone, salt, pass, address, rider)!;
   for (const d of DISHES) {
-    const u = person(d.full, d.phone, d.address);
+    const [phone, address] = HOMES[d.id], u = person(d.full, phone, address);
     t.all('INSERT INTO cooks(id, user_id, cook, full, phone, address, county, dish, price, get, ing, has, vegan_ing, vegan_has, meat, min, cap) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      d.id, u.id, d.cook, d.full, d.phone, d.address, d.county, d.dish, d.price * 100, d.get, d.ing, d.has, d.veganIng ?? '', d.veganHas ?? '', d.meat ?? 0, d.min, d.cap);
+      d.id, u.id, d.cook, d.full, phone, address, 'Delta', d.dish, d.price * 100, d.get, d.ing, d.has, d.veganIng ?? '', d.veganHas ?? '', d.meat ?? 0, d.min, d.cap);
   }
   person('Remy Sample', '970-555-0190', '3 Sample Court', 1);
   person('Kit Sample', '970-555-0191', '5 Sample Court', 1);
@@ -41,11 +43,11 @@ export async function seed(t: Town, scene: string) {
     t.openMenu(t.one('SELECT * FROM cooks WHERE id=?', d.id)!);
   }
   // Spread the plates so most neighbors order from a cook or two. Ada, the first, orders nothing: she's for you to be.
-  const plates = new Map<number, { cook: string; style: string; qty: number }[]>(), crowd = neighbors.slice(1);
+  const plates = new Map<number, { cook: string; menu: number; style: string; qty: number }[]>(), crowd = neighbors.slice(1);
   DISHES.forEach((d, c) => {
     for (let left = SOLD[scene][d.id], k = 0; left > 0; k++) {
       const qty = Math.min(left, [2, 1, 3, 2, 4, 1][k % 6]), who = (c * 5 + k) % crowd.length;
-      plates.set(who, [...plates.get(who) ?? [], { cook: d.id, style: d.veganIng && k % 3 === 1 ? 'vegan' : 'classic', qty }]);
+      plates.set(who, [...plates.get(who) ?? [], { cook: d.id, menu: t.one('SELECT max(id) id FROM menus WHERE cook_id=?', d.id)!.id, style: d.veganIng && k % 3 === 1 ? 'vegan' : 'classic', qty }]);
       left -= qty;
     }
   });

@@ -53,7 +53,8 @@ function fakeStripe(answers = {}) {
     const path = url.replace('https://api.stripe.com', ''), key = `${o.method} ${path.split('?')[0]}`;
     sent.push({ key, account: o.headers['stripe-account'], idem: o.headers['idempotency-key'], body: o.body ?? '' });
     const base = { 'POST /v1/payment_methods': { id: 'pm_copy' }, 'POST /v1/payment_intents': { id: 'pi_1', status: 'requires_capture' }, 'POST /v1/payment_intents/pi_1/capture': { id: 'pi_1', status: 'succeeded', latest_charge: { balance_transaction: { fee: 74 } } },
-      'GET /v1/payment_intents/pi_1': { id: 'pi_1', status: 'requires_capture' }, 'POST /v1/payment_intents/pi_1/cancel': { id: 'pi_1', status: 'canceled' }, 'POST /v1/refunds': { id: 're_1' } };
+      'GET /v1/payment_intents/pi_1': { id: 'pi_1', status: 'requires_capture' }, 'POST /v1/payment_intents/pi_1/cancel': { id: 'pi_1', status: 'canceled' }, 'POST /v1/refunds': { id: 're_1' }, 'GET /v1/refunds': { data: [] }, 'GET /v1/payment_intents': { data: [] },
+      'POST /v2/core/accounts': { id: 'acct_new' }, 'POST /v2/core/account_links': { url: 'https://connect.stripe.com/x' } };
     const [status, body] = answers[key] ?? [200, { livemode: false, ...base[key] }];
     return new Response(JSON.stringify(body), { status });
   };
@@ -67,7 +68,7 @@ test('Stripe adapter: holds then takes on the cook’s own account, with no Grub
   assert.deepEqual(await pay.take({ ...CHARGE, ref: 'pi_1' }), { fee: 74 });
   await pay.refund({ ...CHARGE, ref: 'pi_1' }, 'refund:9', 1500);
   assert.ok(sent.every(s => s.account === 'acct_cook'), 'every money request names the cook’s account');
-  assert.ok(sent.every(s => s.idem), 'every money request can be repeated safely');
+  assert.ok(sent.every(s => s.idem || s.key.startsWith('GET')), 'every money request can be repeated safely');
   assert.match(sent[1].body, /capture_method=manual/);
   assert.ok(!sent.some(s => /application_fee|transfer/.test(s.body)));
 });
@@ -82,4 +83,22 @@ test('Stripe adapter: declines, undo and a live answer', async () => {
   assert.equal(taken.sent.at(-1).key, 'POST /v1/refunds');
   const live = fakeStripe({ 'POST /v1/payment_methods': [200, { id: 'pm', livemode: true }] });
   await assert.rejects(live.pay.hold(CHARGE), /live mode/);
+});
+test('Stripe adapter: a lost answer never makes a new hold, and an old refund isn’t sent twice', async () => {
+  const none = fakeStripe();
+  assert.deepEqual(await none.pay.undo(CHARGE), { taken: false, fee: 0 });
+  assert.ok(none.sent.every(s => s.key.startsWith('GET')), 'only looked');
+  const stray = fakeStripe({ 'GET /v1/payment_intents': [200, { data: [{ id: 'pi_1', metadata: { key: CHARGE.key } }] }] });
+  await stray.pay.undo(CHARGE);
+  assert.equal(stray.sent.at(-1).key, 'POST /v1/payment_intents/pi_1/cancel');
+  const done = fakeStripe({ 'GET /v1/refunds': [200, { data: [{ id: 're_1', metadata: { key: 'refund:9' } }] }] });
+  await done.pay.refund({ ...CHARGE, ref: 'pi_1' }, 'refund:9', 1500);
+  assert.ok(!done.sent.some(s => s.key === 'POST /v1/refunds'));
+});
+test('Stripe adapter: a cook who comes back gets the account they started, not a second one', async () => {
+  const a = fakeStripe(), first = await a.pay.openAccount('lupe', 'Lupe Archuleta', 'http://localhost/kitchen/papers');
+  assert.equal(first.account, 'acct_new');
+  const again = await a.pay.openAccount('lupe', 'Lupe Archuleta', 'http://localhost/kitchen/papers', 'acct_new');
+  assert.equal(again.account, 'acct_new');
+  assert.equal(a.sent.filter(s => s.key === 'POST /v2/core/accounts').length, 1);
 });

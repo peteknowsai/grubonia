@@ -96,9 +96,9 @@ const WALKS = {
     await p.fill('[name=f]', '162'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Pack the boxes.'); await p.snap('39-pack-390');
     for (const box of await p.locator('[data-do=pack]').all()) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-order="${o}"]`)?.checked, await box.getAttribute('data-order')); }
     await p.see('Bags are ready.'); await p.snap('40-bags-390');
-    await r.goto('/ride'); await r.getByRole('button', { name: 'Got Lupe’s bags' }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
-    while (await p.locator('[data-do=handed]').count()) { const n = await p.locator('[data-do=handed]').count(); await p.locator('[data-do=handed]').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]').length < n, n); }
-    const one = r.locator('[data-do=done]'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]').length < n, n); }
+    await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Lupe/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
+    while (await p.locator('[data-do=handed]:not([data-undo])').count()) { const n = await p.locator('[data-do=handed]:not([data-undo])').count(); await p.locator('[data-do=handed]:not([data-undo])').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]:not([data-undo])').length < n, n); }
+    const one = r.locator('[data-do=done]:not([data-undo])'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, n); }
     await p.goto('/kitchen/earned'); await p.see('You kept'); await p.snap('42-earned-390');
     await until(app.desk, '2027-06-07', 9); await p.goto('/kitchen/earned'); await p.getByRole('button', { name: 'Cook again July 4' }).tap(); await p.see('20 short.');
     await p.goto('/desk'); await p.see('Every dollar adds up.');

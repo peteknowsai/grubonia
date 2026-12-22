@@ -22,6 +22,8 @@ export class Person {
   cookie = '';
   constructor(site) { this.site = site; }
   async raw(path, body, headers = {}) {
+    // The screen always sends the menu it showed.
+    if (path === 'swap' && body.cook && !body.menu) body = { ...body, menu: (await (await fetch(`${this.site}/api/town`)).json()).town.dishes.find(d => d.id === body.cook)?.menu ?? 1 };
     const r = await fetch(`${this.site}/api/${path}`, body === undefined ? { headers: { cookie: this.cookie } } : { method: 'POST', headers: { 'content-type': 'application/json', origin: this.site, cookie: this.cookie, ...headers }, body: JSON.stringify(body) });
     const set = r.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
@@ -32,7 +34,7 @@ export class Person {
   async be(name) { const d = await this.ok('desk'), u = d.people.find(p => p.name.startsWith(name)); if (!u) throw new Error('Nobody called ' + name); await this.ok('desk/be', { user: u.id }); return this; }
   /** Orders like the screen does. items: { lupe: 2, 'noi:vegan': 1 } */
   async order(items, more = {}) {
-    const { town } = await this.ok('town'), list = Object.entries(items).map(([k, qty]) => { const [cook, style = 'classic'] = k.split(':'); return { cook, style, qty }; });
+    const { town } = await this.ok('town'), list = Object.entries(items).map(([k, qty]) => { const [cook, style = 'classic'] = k.split(':'); return { cook, menu: town.dishes.find(d => d.id === cook)?.menu ?? 1, style, qty }; });
     const total = list.reduce((a, i) => a + i.qty * (town.dishes.find(d => d.id === i.cook)?.price ?? 1), 0);
     return this.raw('order', { key: crypto.randomUUID(), way: 'bike', slot: '6:00', items: list, total, ...more });
   }
