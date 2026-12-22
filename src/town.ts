@@ -5,6 +5,7 @@ import { ALL_SHORT, DISHES, MENU, NIGHT, PLAN } from '../public/settings.js';
 import { PretendPayments, StripePayments, refuseLiveKeys, type Charge, type Payments } from './payments.ts';
 import { addDays, checkAt, chooseBy, closeAt, dateOf, endAt, longDay, nightAfter } from './time.ts';
 import { handle } from './api.ts';
+import { seed } from './seed.ts';
 
 export class Oops extends Error {
   status: number; more: object;
@@ -50,6 +51,9 @@ export const regEnds = (day: string) => day && `${+day.slice(0, 4) + 1}${day.sli
 
 export class Town extends DurableObject<Env> {
   testDesk: boolean;
+  /** The online copy only its owner can open. src/private.ts has already checked who's asking. */
+  privateCopy: boolean;
+  #filled: Promise<void> | undefined;
   pay: Payments;
   /** Payments under way right now. Anything mid-payment and not in here was cut off by a restart. */
   #work = new Map<string, Promise<void>>();
@@ -60,6 +64,7 @@ export class Town extends DurableObject<Env> {
     super(ctx, env);
     refuseLiveKeys(env as unknown as Row);
     this.testDesk = env.TEST_DESK === '1';
+    this.privateCopy = !!env.ACCESS_AUD;
     this.pay = env.STRIPE_SECRET_KEY ? new StripePayments(env.STRIPE_SECRET_KEY) : new PretendPayments(this.bank());
     ctx.storage.sql.exec(SCHEMA);
   }
@@ -74,6 +79,9 @@ export class Town extends DurableObject<Env> {
 
   /** The real clock, unless the test desk has set its own. */
   now() { return (this.testDesk && Number(this.meta('now'))) || Date.now(); }
+
+  /** The private copy starts itself with the sample town. On a Mac, scripts/start.mjs does this. */
+  fill() { return this.#filled ??= this.meta('now') ? Promise.resolve() : seed(this, 'selling').catch(e => { this.#filled = undefined; throw e; }); }
 
   async fetch(req: Request) { return handle(this, req); }
   async alarm() { await this.tick(); }

@@ -24,7 +24,7 @@ const when = t => new Intl.DateTimeFormat('en-US', { timeZone: TZ, weekday: 'lon
 export function desk(S) {
   const d = S.data, a = d.audit, sum = (rows, k) => rows.reduce((n, r) => n + r[k], 0);
   const go = r => r.cook ? '/kitchen/papers' : r.rider ? '/ride' : '/';
-  return html`<main class="desk gap"><h1 style="font-size:44px;padding-top:20px">Test desk</h1>${oops(S.oops)}
+  return html`${S.town.private && head()}<main class="desk gap"><h1 style="font-size:44px;padding-top:20px">Test desk</h1>${oops(S.oops)}
 <div class="box gap"><p class="tot">${when(d.now)}</p>${d.next && html`<button class="btn" data-do="clock" ${S.busy && html`disabled`}>${d.next.name}: ${when(d.next.at)}</button>`}
 <form class="temp" data-form="clock"><label class="field">Or pick a day<input type="date" name="date" required></label><label class="field">Hour<input name="hour" type="number" min="0" max="23" value="9"></label><button class="btn alt" style="width:auto">Go</button></form></div>
 <div><h2 class="h3">Start the town over</h2><div class="people" style="margin-top:12px">${Object.entries(d.scenes).map(([k, words]) => html`<button data-do="scene" data-scene="${k}" ${S.busy && html`disabled`}>${words}</button>`)}</div></div>

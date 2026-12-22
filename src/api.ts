@@ -82,7 +82,7 @@ function town(t: Town, me?: Row) {
   const n = t.night()!;
   const cook = me && t.one('SELECT id, cook FROM cooks WHERE user_id=?', me.id);
   return {
-    now: t.now(), night: nightView(n), dishes: dishes(t, n.id), pay: t.pay.kind, cards: PRETEND_CARDS,
+    now: t.now(), night: nightView(n), dishes: dishes(t, n.id), pay: t.pay.kind, cards: PRETEND_CARDS, private: t.privateCopy,
     me: me ? {
       id: me.id, name: first(me.name), address: me.address, card: me.card_name, rider: !!me.rider, cook: cook ?? null,
       plate: !!t.one("SELECT 1 FROM orders o JOIN lines l ON l.order_id=o.id WHERE o.user_id=? AND o.night_id=? AND l.status IN ('paid','asking','answering')", me.id, n.id),
@@ -385,9 +385,10 @@ export async function handle(t: Town, req: Request): Promise<Response> {
       try { body = JSON.parse(raw); } catch { throw new Oops('We couldn’t read that.', 400); }
       if (!body || typeof body !== 'object' || Array.isArray(body)) throw new Oops('We couldn’t read that.', 400);
     }
+    if (t.privateCopy && t.testDesk) await t.fill();
     await t.tick();
     const secure = url.protocol === 'https:';
-    if (path[0] === 'desk' && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Oops('Nothing here.', 404);
+    if (path[0] === 'desk' && !t.privateCopy && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Oops('Nothing here.', 404);
     if (path[0] === 'desk') return Response.json(await desk(t, req.method, path[1] ?? '', body, headers, secure), { headers });
     let me = await whoIs(t, req), out: unknown;
     if (req.method === 'GET') {

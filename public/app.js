@@ -19,7 +19,7 @@ async function ask(path, body, who = S.town?.me?.id ?? '') {
   let res, out;
   // An answer cut off halfway says nothing about what happened, so it counts as no answer.
   try { res = await fetch('/api/' + path, body ? { method: 'POST', headers: { 'content-type': 'application/json', 'x-who': String(who) }, body: JSON.stringify(body) } : {}); out = await res.json(); }
-  catch { throw Object.assign(new Error('We lost the connection. Try again.'), { offline: true }); }
+  catch { throw Object.assign(new Error(S.town?.private ? 'We lost the connection, or it’s time to sign in again. Reload the page.' : 'We lost the connection. Try again.'), { offline: true }); }
   if (out.town && mine === era) {
     if (S.town && S.town.me?.id !== out.town.me?.id && !path.startsWith('sign-')) forget();
     S.town = out.town;
@@ -204,7 +204,7 @@ const DO = {
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
   signOut: () => act(async () => { await ask('sign-out', {}); newPerson(); S.cart = freshCart(); S.form = {}; saveCart(); }),
-  again: () => { S.broken = ''; show(); },
+  again: () => location.reload(), // on the private copy, this is also what brings back the sign-in page
   startMin: d => { S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
   applied: () => act(() => ask('kitchen/applied', {})),
   meat: () => act(() => ask('kitchen/meat', {})),

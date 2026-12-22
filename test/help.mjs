@@ -4,9 +4,10 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/** With PRIVATE=1, runs the build that goes online, signed in as its made-up owner. */
 export async function start(port, env = {}) {
   const data = env.GRUBONIA_DATA || mkdtempSync(join(tmpdir(), 'grubonia-')), site = `http://localhost:${port}`;
-  const app = spawn('node', ['scripts/start.mjs'], { env: { ...process.env, ...env, PORT: String(port), GRUBONIA_DATA: data }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const app = spawn('node', [(env.PRIVATE ?? process.env.PRIVATE) ? 'test/private-start.mjs' : 'scripts/start.mjs'], { env: { ...process.env, ...env, PORT: String(port), GRUBONIA_DATA: data }, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   app.stdout.on('data', d => log += d); app.stderr.on('data', d => log += d);
   await new Promise((ok, no) => {
@@ -15,16 +16,18 @@ export async function start(port, env = {}) {
     setTimeout(() => no(new Error('never started\n' + log)), 60_000).unref();
   });
   const stop = (keep) => new Promise(done => { app.on('exit', () => { if (!keep) rmSync(data, { recursive: true, force: true }); done(); }); app.kill('SIGTERM'); });
-  return { site, data, stop, log: () => log, person: () => new Person(site), desk: new Person(site) };
+  const proofs = JSON.parse(log.match(/^PROOFS (.*)$/m)?.[1] ?? '{}'), pass = proofs.good ? { 'cf-access-jwt-assertion': proofs.good } : {};
+  if (proofs.good) await fetch(site + '/api/town', { headers: pass }); // the first visit fills the town
+  return { site, data, stop, proofs, pass, log: () => log, person: () => new Person(site, pass), desk: new Person(site, pass) };
 }
 
 export class Person {
   cookie = '';
-  constructor(site) { this.site = site; }
+  constructor(site, pass = {}) { this.site = site; this.pass = pass; }
   async raw(path, body, headers = {}) {
     // The screen always sends the menu it showed.
-    if (path === 'swap' && body.cook && !body.menu) body = { ...body, menu: (await (await fetch(`${this.site}/api/town`)).json()).town.dishes.find(d => d.id === body.cook)?.menu ?? 1 };
-    const r = await fetch(`${this.site}/api/${path}`, body === undefined ? { headers: { cookie: this.cookie } } : { method: 'POST', headers: { 'content-type': 'application/json', origin: this.site, cookie: this.cookie, ...headers }, body: JSON.stringify(body) });
+    if (path === 'swap' && body.cook && !body.menu) body = { ...body, menu: (await (await fetch(`${this.site}/api/town`, { headers: this.pass })).json()).town.dishes.find(d => d.id === body.cook)?.menu ?? 1 };
+    const r = await fetch(`${this.site}/api/${path}`, body === undefined ? { headers: { cookie: this.cookie, ...this.pass } } : { method: 'POST', headers: { 'content-type': 'application/json', origin: this.site, cookie: this.cookie, ...this.pass, ...headers }, body: JSON.stringify(body) });
     const set = r.headers.get('set-cookie');
     if (set) this.cookie = set.split(';')[0];
     return { status: r.status, ...(await r.json()) };

@@ -9,7 +9,7 @@ const chrome = await chromium.launch({ channel: 'chrome' }), problems = [];
 const PHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }, DESK = { viewport: { width: 1280, height: 900 } };
 
 async function browser(app, size) {
-  const c = await chrome.newContext({ ...size, baseURL: app.site, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(); (app.open ??= []).push(c);
+  const c = await chrome.newContext({ ...size, extraHTTPHeaders: app.pass, baseURL: app.site, permissions: ['clipboard-read', 'clipboard-write'] }), p = await c.newPage(); (app.open ??= []).push(c);
   p.setDefaultTimeout(8000);
   p.on('pageerror', e => problems.push(`${p.url()} ${e.message}`)).on('console', m => m.type() === 'error' && !/status of (4\d\d)/.test(m.text()) && problems.push(`${p.url()} ${m.text()}`));
   p.on('request', r => { if (!r.url().startsWith(app.site) && !r.url().startsWith('blob:')) problems.push('left this Mac: ' + r.url()); });

@@ -7,12 +7,17 @@
     "types": "tsc --noEmit",
     "test": "node --test \"test/*.test.mjs\"",
     "walk": "node test/walk.mjs",
-    "check": "npm run types && npm test"
+    "check": "npm run types && npm test",
+    "private:check": "npm run types && PRIVATE=1 npm test && PRIVATE=1 npm run walk",
+    "private:deploy": "wrangler deploy -c wrangler.private.jsonc"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "wrangler": "^4.176.2"
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
   }
 }

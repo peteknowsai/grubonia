@@ -1,0 +1,20 @@
+{
+  // The private online copy, behind Pete's Cloudflare sign-in. README.md says how it's locked, tested and taken down.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "grubonia-private",
+  "account_id": "5a6fef07a998d84ec047ef43d0543342",
+  "main": "src/private.ts",
+  "compatibility_date": "2026-12-15",
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  // Files come from the Worker too, after its check. Never list paths here: that would serve the rest unchecked.
+  "assets": { "directory": "public", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
+  "durable_objects": { "bindings": [
+    { "name": "TOWN", "class_name": "Town" },
+    { "name": "PRETEND_STRIPE", "class_name": "PretendStripe" }
+  ] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Town", "PretendStripe"] }],
+  // OWNER_EMAIL is a secret on the Worker. Without all three, everyone is refused.
+  "vars": { "TEST_DESK": "1", "ACCESS_ISSUER": "https://pete0.cloudflareaccess.com", "ACCESS_AUD": "" }
+}

@@ -23,7 +23,7 @@ export function home(S) {
   const { town: { dishes, night: n, me } } = S, own = dishes.filter(d => d.sticker), more = dishes.filter(d => !d.sticker);
   const wide = own.length === 1 ? 9 : { 0: 0, 1: 4, 2: 2 }[own.length % 3]; // whole rows of three, with the odd ones two to a row
   const count = cartLines(S).length, J = COPY.join, A = COPY.act;
-  return html`<main class="wrap"><div class="grid">
+  return html`<main class="wrap">${S.town.private && html`<nav class="foot" aria-label="Private copy" style="justify-content:flex-end"><a class="link" href="/desk">Test desk</a></nav>`}<div class="grid">
 <header class="tile mast" style="${paint(COLORS.masthead)}"><h1>Grubonia</h1><div><p class="tag">${COPY.tagline}</p><p style="margin-top:12px">${COPY.every}<br>${n.closed ? `Orders are closed. Next one’s ${n.next}.` : `Next one’s ${n.short}`}</p>${dishes.length > 0 && !n.closed && html`<a class="btn" href="/plate">${COPY.start}</a>`}</div><div class="table" aria-hidden="true">${['dish-tamales', 'dish-gyros', 'dish-curry', 'dish-pupusas', 'dish-ramen'].map((s, i) => { const p = [[0, 2, -8], [34, -4, 5], [60, 14, -4], [8, 46, 6], [46, 44, -7]][i]; return st(s, { r: p[2], css: `left:${p[0]}%;top:${p[1]}%` }); })}</div></header>
 ${n.moved && html`<div class="tile" style="${paint(COLORS.newDish)};grid-column:1/-1"><h2 class="h3">Dinner moved to ${n.moved.to}.</h2></div>`}
 ${more.map(d => html`<a class="tile dish big" style="${paint(COLORS.newDish)};grid-column:1/-1" href="/dish/${d.id}"><span class="row"><h2 class="h3">${d.dish}</h2><b>${usd(d.price)}</b></span><span>${d.full}</span>${bar(d.sold, d.min, d.cap)}<span class="small">${line(d, n)}</span></a>`)}
