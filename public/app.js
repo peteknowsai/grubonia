@@ -7,9 +7,13 @@ import { hour } from '/lib.js';
 
 const CART = 'grubonia.plate', WHO = 'grubonia.who', $ = s => document.querySelector(s);
 const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', night: '', key: crypto.randomUUID() });
-const readCart = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.menus && c.key ? c : freshCart(); } catch { return freshCart(); } };
+const stored = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.menus && c.key ? c : null; } catch { return null; } };
+const readCart = () => stored() ?? freshCart();
 const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: {}, startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)); } catch { /* private window: the plate lasts until the tab closes */ } };
+/** The plate as last saved by any tab, which this one may not have heard about yet. */
+const latest = () => { const c = stored(); return c ? { ...c, night: S.cart.night } : S.cart; };
+const newKey = () => { S.cart = { ...latest(), key: crypto.randomUUID() }; saveCart(); };
 
 // ---- Talking to the server ----
 
@@ -166,9 +170,17 @@ async function act(job, form = '') {
 
 const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0 && !eat.cartLines(S).some(l => l.d === d)) S.cart.menus[d.id] = d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
 /** The plate as it is now. If a cook changes it meanwhile, the server says so and nobody's charged. */
-const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: l.d.menu, style: l.style, qty: l.qty })) });
+const onScreen = () => ({ key: S.cart.key, night: S.town.night.date, way: S.cart.way, slot: S.cart.slot, address: S.town.me?.address ?? '', card: S.town.me?.card ?? '', total: eat.cartTotal(S), items: eat.cartLines(S).map(l => ({ cook: l.d.id, menu: l.d.menu, style: l.style, qty: l.qty })) });
 /** The plate, but only if it's the one this screen shows. Another tab may have just changed it. */
-const seen = () => { const body = S.town && onScreen(); if (body && JSON.stringify(body) === drawn) return body; lookAgain(); };
+const seen = () => { S.cart = latest(); const body = S.town && onScreen(); if (body && JSON.stringify(body) === drawn) return body; lookAgain(); };
+/** Takes what was just paid for off the plate. Anything another tab added meanwhile stays. */
+function bought(body) {
+  S.cart = latest();
+  if (S.cart.key !== body.key) return;
+  for (const i of body.items) { const k = i.style === 'vegan' ? i.cook + ':vegan' : i.cook, n = (S.cart.items[k] ?? 0) - i.qty; if (n > 0) S.cart.items[k] = n; else delete S.cart.items[k]; }
+  for (const id of Object.keys(S.cart.menus)) if (!Object.keys(S.cart.items).some(k => k.split(':')[0] === id)) delete S.cart.menus[id];
+  S.cart.key = crypto.randomUUID(); saveCart();
+}
 /** `who` is whoever pressed Pay, even if someone else signs in before the answer comes. */
 async function pay(body, who) {
   let r;
@@ -178,14 +190,15 @@ async function pay(body, who) {
   if (r.status === 'paying') throw new Error('Still going through. Press Pay again. You won’t be charged twice.');
   if (r.status !== 'paid') {
     // The old key belongs to the failed try. A new one lets them try again.
-    S.cart.key = crypto.randomUUID(); saveCart();
+    newKey();
     throw new Error(r.undoing ? 'That didn’t go through. Anything we charged is going back to your card.' : 'That card didn’t go through. You weren’t charged.');
   }
   if (r.other) {
-    S.cart.key = crypto.randomUUID(); saveCart();
-    throw new Error('Your last try went through after all. It’s paid for, with the dishes, time and address you had then. Press Pay only if you want this one too.');
+    newKey();
+    const how = r.gone ? `That dinner’s off now, and your money’s ${r.owed ? 'on its way back' : 'back on your card'}.` : r.touched ? 'Some of it has changed since, and My dinner shows where it stands.' : 'It’s paid for, with the dishes, time and address you had then.';
+    throw new Error(`Your last try went through after all. ${how} Press Pay only if you want this one${r.gone ? '' : ' too'}.`);
   }
-  S.cart = { ...freshCart(), way: S.cart.way, slot: S.cart.slot }; saveCart();
+  bought(body);
   S.busy = false;
   await go('/track');
 }
@@ -236,7 +249,9 @@ const next = () => { const to = new URLSearchParams(location.search).get('to'); 
 const FORMS = {
   signIn: f => act(async () => { const was = S.town.me?.id; const { town } = await ask('sign-in', f); newPerson(); if (was && was !== town.me.id) { S.cart = freshCart(); saveCart(); } S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
-    const body = seen(); let who = S.town?.me?.id;
+    let body = seen(), who = S.town?.me?.id;
+    // What's typed here is what they agreed to, whatever another tab saves meanwhile.
+    if (body) body = { ...body, address: f.address ?? '', card: S.town.cards[f.card]?.split(', ')[1] ?? '' };
     return body && act(async () => {
       if (!who) { who = (await ask('sign-up', f)).town.me.id; newPerson(); }
       await ask('me', { ...(f.address ? { address: f.address } : {}), card: f.card }, who);
@@ -309,7 +324,7 @@ const newPerson = () => { era++; try { localStorage.setItem(WHO, crypto.randomUU
 addEventListener('storage', e => { if (e.key === WHO) { era++; forget(); S.town = S.data = null; S.broken = ''; show().then(() => S.town?.me && ordering() && notice(`You’re signed in as ${S.town.me.name} now.`)); } });
 addEventListener('storage', e => {
   if (e.key !== CART) return;
-  const holds = c => JSON.stringify([c.items, c.menus]), was = holds(S.cart);
+  const holds = c => JSON.stringify([c.items, c.menus, c.way, c.slot]), was = holds(S.cart);
   S.cart = { ...readCart(), night: S.cart.night };
   if (!S.town) return;
   // Nobody pays for a plate they haven't seen.

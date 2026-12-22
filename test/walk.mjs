@@ -151,6 +151,7 @@ const WALKS = {
   async 'two tabs and a bad connection'(app) {
     const p = await browser(app, PHONE), q = await p.context().newPage(), ben = await app.person().be('Ben'); q.setDefaultTimeout(8000);
     const paid = async name => (await app.desk.ok('desk')).audit.neighbors.find(n => n.name.startsWith(name))?.charged ?? 0, press = () => p.locator('.dock .btn').tap();
+    const nobody = async () => { for (const t of [p, q]) { const out = t.getByRole('button', { name: /Sign out/ }), signIn = t.getByRole('link', { name: 'Sign in' }); await t.goto('/'); await out.or(signIn).first().waitFor(); if (await out.count()) { await out.click(); await signIn.waitFor(); } } };
     // The answer to Pay is cut off after the money moved. It's found, not paid again.
     await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay');
     let cuts = 1;
@@ -190,18 +191,46 @@ const WALKS = {
     await q.goto('/dish/ben'); await q.locator('[data-do=add]').click(); await q.locator('#view').getByText('Shrimp bisque').first().waitFor();
     await p.see('Your plate changed in another tab.'); await p.see('Contains shellfish and milk'); assert.equal(new URL(p.url()).pathname, '/plate');
     assert.equal(await paid('Ada'), 9500);
+    // A change this tab hasn't heard about yet (a tab isn't told about its own writes) still stops Pay.
+    await p.locator('[data-do=count][data-key=ben][data-n="-1"]').tap();
+    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
+    const { town } = await (await p.request.get('/api/town')).json(), had2 = await paid('Ada');
+    const behind = change => p.evaluate(([c, menu]) => { const k = 'grubonia.plate', v = JSON.parse(localStorage.getItem(k)); if (c === 'add') { v.items.eleni = 1; v.menus.eleni = menu; } else v.way = 'pickup'; localStorage.setItem(k, JSON.stringify(v)); }, [change, town.dishes.find(d => d.id === 'eleni').menu]);
+    await behind('add'); await press(); await p.see('Your plate changed in another tab.'); await p.see('Gyros'); assert.equal(await paid('Ada'), had2);
+    // One added while the payment is on its way stays on the plate, and only what was paid for comes off.
+    await p.locator('[data-do=count][data-key=eleni][data-n="-1"]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
+    await p.route('**/api/order', async r => { const a = await r.fetch(); await behind('add'); await r.fulfill({ response: a }); });
+    await press(); await p.see('You’re in!'); await p.unroute('**/api/order'); assert.equal(await paid('Ada'), had2 + 1500);
+    await p.goto('/plate'); await p.see('Pay $18'); assert.equal(await p.locator('[data-do=count][data-key=lupe]').count(), 0);
+    // Pickup or bike, and when, count as the plate too.
+    await p.goto('/pay'); await p.see('Where’s dinner going?'); await q.goto('/plate'); await q.getByRole('button', { name: 'Pick it up' }).click(); await p.see('Your plate changed in another tab.'); assert.equal(new URL(p.url()).pathname, '/plate');
+    await p.getByRole('button', { name: 'By bike, free' }).tap();
+    // Another tab saves a different card and porch after this one saved its own, before the order lands.
+    await p.goto('/pay'); await p.see('Where’s dinner going?'); let slipped = 0;
+    await p.route('**/api/order', async r => { if (!slipped++) await p.request.post('/api/me', { headers: { origin: app.site }, data: { address: '9 Sample Court' } }); await r.continue(); });
+    await press(); await p.see('Your card or address changed in another tab.'); assert.equal(await paid('Ada'), had2 + 1500);
+    await p.fill('[name=address]', '100 Sample Street'); await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), had2 + 3300); await p.unroute('**/api/order');
+    // A lost answer, then all of it is refunded, then the plate changes: it doesn't say that one's paid for.
+    await ben.ok('kitchen/open', {}).catch(() => {});
+    await p.goto('/dish/ben'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); let lost = 2;
+    await p.route('**/api/order', async r => { const a = await r.fetch(); await (lost-- > 0 ? r.fulfill({ response: a, body: '{"order":' }) : r.fulfill({ response: a })); });
+    await press(); await p.see('We lost the connection.'); await ben.ok('kitchen/drop', {});
+    const back = (await (await p.request.get('/api/track')).json()).orders.flatMap(o => o.lines).find(l => l.asking && l.cook === 'Ben' && l.price === 1700);
+    await p.request.post('/api/money-back', { headers: { origin: app.site }, data: { line: back.id } });
+    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); const now = await paid('Ada'); await press(); await p.see('That dinner’s off now, and your money’s back on your card.'); assert.equal(await paid('Ada'), now);
+    await p.locator('[data-do=count][data-key=lupe][data-n="-1"]').tap();
     // Priya signs in on the other tab. Ada's address leaves this one, and Pay here isn't Priya's money.
     await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); assert.equal(await p.inputValue('[name=address]'), '100 Sample Street'); await p.fill('[name=address]', '100 Sample Street, back door');
     const priya = await paid('Priya'); await signIn(pat);
     await p.waitForFunction(() => !document.body.innerHTML.includes('100 Sample') && ![...document.querySelectorAll('input')].some(i => i.value.includes('100 Sample')));
     assert.equal(await paid('Priya'), priya);
     // A guest is filling in the pay page when a cook signs up in another tab. The guest's address goes, and it says who's signed in.
-    for (const t of [p, q]) { await t.goto('/'); if (await t.getByRole('button', { name: /Sign out/ }).count()) { await t.getByRole('button', { name: /Sign out/ }).click(); await t.getByRole('link', { name: 'Sign in' }).waitFor(); } }
+    await nobody();
     await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.fill('[name=address]', '109 Sample Street');
     await q.goto('/cooks'); await q.fill('[name=dish]', 'Pie'); await q.fill('[name=name]', 'Ava Sample'); await q.press('[name=name]', 'Enter'); await q.waitForURL('**/cooks/you'); await q.fill('[name=address]', '77 Sample Lane'); await q.fill('[name=phone]', '970-555-0166'); await q.fill('[name=password]', 'pie-pie-pie'); await q.locator('.dock .btn').click(); await q.waitForURL('**/kitchen/papers');
     await p.see('You’re signed in as Ava now.'); assert.equal(await p.inputValue('[name=address]'), '77 Sample Lane');
     // A guest presses Pay and Priya signs in elsewhere before the new account is ready. Priya isn't charged and keeps her address.
-    for (const t of [p, q]) { await t.goto('/'); if (await t.getByRole('button', { name: /Sign out/ }).count()) { await t.getByRole('button', { name: /Sign out/ }).click(); await t.getByRole('link', { name: 'Sign in' }).waitFor(); } }
+    await nobody();
     await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); for (const [k, v] of Object.entries({ name: 'Kat Sample', address: '109 Sample Street', phone: '970-555-0167', password: 'kat-kat-kat' })) await p.fill(`[name=${k}]`, v);
     // Chrome has Kat's cookie as soon as the headers land, so Priya signs in once the answer is on its way but not read.
     await p.evaluate(() => { const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (String(u).endsWith('sign-up')) { const json = r.json.bind(r); r.json = async () => { window.held = true; while (!window.go) await new Promise(ok => setTimeout(ok, 50)); return json(); }; } return r; }; });

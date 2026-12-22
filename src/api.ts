@@ -110,7 +110,7 @@ function track(t: Town, me: Row) {
         const old = rows.find(x => x.id === l.from_line)!;
         return { short: shortName({ id: l.cook_id, dish: l.dish }), cook: l.cook, more: l.qty * l.price - old.qty * old.price };
       }),
-      back: refunds.filter(r => r.why !== 'swapped').map(r => {
+      back: refunds.map(r => {
         const l = rows.find(x => x.id === r.line)!;
         return { amount: r.amount, cook: l.cook, short: shortName({ id: l.cook_id, dish: l.dish }), why: r.why, done: r.status === 'done' };
       }),
@@ -250,7 +250,7 @@ const POST: Record<string, (a: Ask) => unknown> = {
     if (typeof body.key !== 'string' || !/^[\w-]{8,64}$/.test(body.key) || !Array.isArray(body.items) || !body.items.length || body.items.length > 40) throw new Oops('Your plate’s empty.', 400);
     if (!['bike', 'pickup'].includes(body.way) || !NIGHT.slots.includes(body.slot)) throw new Oops('Pick a way and a time.', 400);
     const items = body.items.map((i: Row) => ({ cook: text(i?.cook, 60), menu: whole(i.menu, 1, 1e12), style: i.style === 'vegan' ? 'vegan' : 'classic', qty: whole(i.qty, 1, MENU.capHigh) }));
-    return t.order(me, { key: body.key, night: text(body.night, 10), items, way: body.way, slot: body.slot, total: whole(body.total, 1, 1e8) });
+    return t.order(me, { key: body.key, night: text(body.night, 10), items, way: body.way, slot: body.slot, address: text(body.address, 120, '', 0), card: text(body.card, 60, '', 0), total: whole(body.total, 1, 1e8) });
   },
   'swap': ({ t, me, body }) => t.swap(me, whole(body.line, 1, 1e12), text(body.cook, 60), whole(body.menu, 1, 1e12), body.style === 'vegan' ? 'vegan' : 'classic'),
   'money-back': ({ t, me, body }) => t.moneyBack(me, whole(body.line, 1, 1e12)),

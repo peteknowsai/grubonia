@@ -55,7 +55,7 @@ export async function seed(t: Town, scene: string) {
     const u = crowd[who], saved = await t.pay.saveCard(String(u.id), 'pm_card_visa', '');
     t.all("UPDATE users SET customer=?, card=?, card_name='4242' WHERE id=?", saved.customer, saved.card, u.id);
     const total = items.reduce((a, i) => a + i.qty * DISHES.find(d => d.id === i.cook)!.price * 100, 0);
-    await t.order({ ...u, customer: saved.customer, card: saved.card }, { key: 'sample-order-' + u.id, night: t.night()!.date, items, way: who % 3 === 2 ? 'pickup' : 'bike', slot: ['5:30', '6:00', '6:30'][who % 3 === 2 ? 1 : who % 2 * 2], total });
+    await t.order({ ...u, customer: saved.customer, card: saved.card, card_name: '4242' }, { key: 'sample-order-' + u.id, night: t.night()!.date, items, way: who % 3 === 2 ? 'pickup' : 'bike', slot: ['5:30', '6:00', '6:30'][who % 3 === 2 ? 1 : who % 2 * 2], address: u.address, card: '4242', total });
   }
   if (t.pay.kind === 'pretend') await t.bank().setSwitch('wait', 40);
 }

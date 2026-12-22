@@ -43,6 +43,39 @@ test('the same key with a different plate says the first one went through, and b
   assert.equal(row(await books(), 'Ada').charged, 3300);
 });
 
+test('a card or address another tab saved since is never used without a look', async () => {
+  const ada = await withCard('Ada', 'pm_card_visa_chargeDeclined'), { me } = (await ada.ok('town')).town, shown = { address: me.address, card: me.card }, key = crypto.randomUUID();
+  await ada.ok('me', { card: 'pm_card_visa' });
+  assert.match((await ada.order({ lupe: 1 }, { ...shown, key })).error, /changed in another tab/);
+  await ada.ok('me', { address: '155 Sample Street' });
+  assert.equal((await ada.order({ lupe: 1 }, { address: shown.address, key })).status, 409);
+  assert.equal(row(await books(), 'Ada'), undefined, 'nothing was even tried');
+  assert.equal((await ada.order({ lupe: 1 }, { address: shown.address, way: 'pickup', key })).status, 'paid', 'a pickup doesn’t need the porch');
+  await ada.ok('me', { card: 'pm_card_visa_chargeDeclined' });
+  const again = await ada.order({ lupe: 1 }, { way: 'pickup', key });
+  assert.deepEqual([again.status, again.other], ['paid', false], 'the first try is still found');
+  assert.equal(row(await books(), 'Ada').charged, 1500);
+});
+
+test('every dollar back is counted, a swapped dish included, and a refunded order isn’t called paid', async () => {
+  const ada = await withCard('Ada'), marisol = await as('Marisol'), key = crypto.randomUUID();
+  const { gone, touched } = await ada.order({ ben: 1 }, { key });
+  assert.deepEqual([gone, touched], [false, false]);
+  await next(desk, 2);
+  await ada.ok('swap', { line: (await alertOf(ada)).id, cook: 'marisol' });
+  const swapped = await ada.order({ ben: 1 }, { key });
+  assert.deepEqual([swapped.gone, swapped.touched, swapped.owed], [false, true, false]);
+  await marisol.ok('kitchen/drop', {}); await desk.ok('desk/bank', { down: true });
+  await ada.ok('money-back', { line: (await alertOf(ada)).id });
+  const back = async () => (await ada.ok('track')).orders[0].back.map(r => [r.amount, r.done]);
+  assert.deepEqual(await back(), [[1700, true], [1400, false]]);
+  let r = await ada.order({ ben: 1 }, { key }); assert.deepEqual([r.gone, r.owed], [true, true]);
+  await desk.ok('desk/bank', { down: false });
+  assert.deepEqual(await back(), [[1700, true], [1400, true]]);
+  r = await ada.order({ ben: 1 }, { key }); assert.deepEqual([r.gone, r.owed], [true, false]);
+  assert.equal(row(await books(), 'Ada').back, 3100);
+});
+
 test('a declined card buys nothing and frees the plates', async () => {
   const ada = await withCard('Ada', 'pm_card_visa_chargeDeclined'), before = dish(await desk.ok('town'), 'lupe').left;
   const r = await ada.order({ lupe: 3 });
@@ -83,13 +116,14 @@ test('a cook who changes the dish or the price gets a new menu: an old plate is 
     await ben.ok('kitchen/open', {});
   };
   await change('Shrimp bisque', 17);
-  const pay = (menu, total) => ada.raw('order', { key: crypto.randomUUID(), night: '2027-06-06', way: 'bike', slot: '6:00', total, items: [{ cook: 'ben', menu, style: 'classic', qty: 1 }] });
+  const { me } = (await ada.ok('town')).town, at = { address: me.address, card: me.card };
+  const pay = (menu, total) => ada.raw('order', { key: crypto.randomUUID(), night: '2027-06-06', way: 'bike', slot: '6:00', ...at, total, items: [{ cook: 'ben', menu, style: 'classic', qty: 1 }] });
   assert.equal((await pay(had, 1700)).status, 409, 'same price, different dish');
   await change('Shrimp bisque', 59);
   assert.equal((await pay(had, 5900)).status, 409, 'different price');
   const now = dish(await ada.ok('town'), 'ben');
   assert.deepEqual([now.price, now.sold, now.sticker], [5900, 0, null], 'the old picture doesn’t follow the new dish');
-  const mixed = await ada.raw('order', { key: crypto.randomUUID(), night: '2027-06-06', way: 'bike', slot: '6:00', total: 11800, items: [now.menu, had].map(menu => ({ cook: 'ben', menu, style: 'classic', qty: 1 })) });
+  const mixed = await ada.raw('order', { key: crypto.randomUUID(), night: '2027-06-06', way: 'bike', slot: '6:00', ...at, total: 11800, items: [now.menu, had].map(menu => ({ cook: 'ben', menu, style: 'classic', qty: 1 })) });
   assert.equal(mixed.status, 409, 'one current plate can’t carry an old one along');
   assert.equal((await pay(now.menu, 5900)).status, 'paid');
   assert.ok((await alertOfAnyone()).some(l => l.short === 'Ramen'), 'people asked about the ramen still see ramen');
@@ -285,7 +319,7 @@ test('a payment that finishes after dinner is over goes back', async () => {
 
 test('a screen drawn for one person can’t spend another’s money or change their address', async () => {
   const priya = await withCard('Priya'), { town } = await priya.ok('town'), ada = (await (await as('Ada')).ok('town')).town.me.id, old = { 'x-who': String(ada) };
-  const order = { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', total: 1500, items: [{ cook: 'lupe', menu: dish({ town }, 'lupe').menu, style: 'classic', qty: 1 }] };
+  const order = { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', address: town.me.address, card: town.me.card, total: 1500, items: [{ cook: 'lupe', menu: dish({ town }, 'lupe').menu, style: 'classic', qty: 1 }] };
   const before = row(await books(), 'Priya').charged;
   for (const [path, body] of [['me', { address: '100 Sample Street' }], ['order', order], ['sign-up', {}]]) {
     const r = await priya.raw(path, body, old);

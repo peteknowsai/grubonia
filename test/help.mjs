@@ -39,7 +39,7 @@ export class Person {
   async order(items, more = {}) {
     const { town } = await this.ok('town'), list = Object.entries(items).map(([k, qty]) => { const [cook, style = 'classic'] = k.split(':'); return { cook, menu: town.dishes.find(d => d.id === cook)?.menu ?? 1, style, qty }; });
     const total = list.reduce((a, i) => a + i.qty * (town.dishes.find(d => d.id === i.cook)?.price ?? 1), 0);
-    return this.raw('order', { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', items: list, total, ...more });
+    return this.raw('order', { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', address: town.me?.address ?? '', card: town.me?.card ?? '', items: list, total, ...more });
   }
 }
 export const dish = (r, id) => r.town.dishes.find(d => d.id === id);

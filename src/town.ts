@@ -180,8 +180,8 @@ export class Town extends DurableObject<Env> {
   // ---- Paying ----
 
   /** One checkout, one payment per cook. Pressing Pay twice with the same key is one order. */
-  async order(user: Row, o: { key: string; night: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; total: number }) {
-    const asked = JSON.stringify([o.way, o.slot, o.way === 'bike' ? user.address : '', o.items.map(i => [i.cook, i.menu, i.style, i.qty].join()).sort()]);
+  async order(user: Row, o: { key: string; night: string; items: { cook: string; menu: number; style: string; qty: number }[]; way: string; slot: string; address: string; card: string; total: number }) {
+    const asked = JSON.stringify([o.way, o.slot, o.way === 'bike' ? o.address : '', o.items.map(i => [i.cook, i.menu, i.style, i.qty].join()).sort()]);
     const seen = this.one('SELECT id, asked FROM orders WHERE user_id=? AND key=?', user.id, o.key);
     // `other` means the plate changed since that press, so what's on it now was not ordered.
     if (seen) { await this.#work.get('order' + seen.id); return { ...this.outcome(seen.id), other: seen.asked !== asked }; }
@@ -191,6 +191,8 @@ export class Town extends DurableObject<Env> {
       if (night.date !== o.night) throw new Oops(`Dinner’s ${longDay(night.date)} now. Take another look at your plate.`);
       if (!user.card) throw new Oops('Add a card first.', 400);
       if (o.way === 'bike' && !user.address) throw new Oops('Where should the bike go?', 400);
+      // The screen says which card and porch it showed. Another tab may have saved different ones since.
+      if (o.card !== user.card_name || (o.way === 'bike' && o.address !== user.address)) throw new Oops('Your card or address changed in another tab. You weren’t charged. Take another look.');
       const id = this.one("INSERT INTO orders(user_id, night_id, key, asked, way, slot, address, status, created) VALUES(?,?,?,?,?,?,?,'paying',?) RETURNING id",
         user.id, night.id, o.key, asked, o.way, o.slot, o.way === 'bike' ? user.address : '', this.now())!.id as number;
       const payments: number[] = [];
@@ -222,8 +224,12 @@ export class Town extends DurableObject<Env> {
   /** Payment keys include this, so starting the sample town over never reuses an old key. */
   #run() { let r = this.meta('run'); if (!r) this.setMeta('run', r = crypto.randomUUID().slice(0, 8)); return r; }
   outcome(orderId: number) {
-    const o = this.one('SELECT status FROM orders WHERE id=?', orderId)!;
-    return { order: orderId, status: o.status, undoing: !!this.one("SELECT 1 FROM payments WHERE order_id=? AND (status='undo' OR (status='void' AND taken=1))", orderId) };
+    const o = this.one('SELECT status FROM orders WHERE id=?', orderId)!, lines = this.all("SELECT status FROM lines WHERE order_id=? AND status NOT IN ('failed','held')", orderId).map(l => l.status);
+    return {
+      order: orderId, status: o.status, gone: lines.length > 0 && lines.every(s => s === 'refunded' || s === 'swapped'), touched: lines.some(s => s !== 'paid'),
+      owed: !!this.one("SELECT 1 FROM refunds r JOIN lines l ON l.id=r.line_id WHERE l.order_id=? AND r.status='due'", orderId),
+      undoing: !!this.one("SELECT 1 FROM payments WHERE order_id=? AND (status='undo' OR (status='void' AND taken=1))", orderId),
+    };
   }
   async #track(name: string, job: () => Promise<void>) {
     const p = job().finally(() => this.#work.delete(name));
