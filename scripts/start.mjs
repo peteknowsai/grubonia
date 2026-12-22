@@ -9,7 +9,7 @@ for (const f of readdirSync(root).filter(f => /^\.(env|dev\.vars)/.test(f) || /^
 try { refuseLiveKeys(settings); } catch (e) { console.error('\nNot starting. ' + e.message + '\n'); process.exit(1); }
 
 const data = process.env.GRUBONIA_DATA || root + '.data';
-const app = spawn(root + 'node_modules/.bin/wrangler', ['dev', '--ip', '127.0.0.1', '--port', port, '--var', 'TEST_DESK:1', '--persist-to', data, '--show-interactive-dev-session=false', '--log-level', process.env.LOG || 'warn'],
+const app = spawn(root + 'node_modules/.bin/wrangler', ['dev', '--ip', '127.0.0.1', '--port', port, '--inspector-port', String(+port + 10000), '--var', 'TEST_DESK:1', '--persist-to', data, '--show-interactive-dev-session=false', '--log-level', process.env.LOG || 'warn'],
   { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', WRANGLER_LOG_PATH: data + '/logs', CI: '1' } });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => app.kill(s));
 app.on('exit', code => process.exit(code ?? 0));
