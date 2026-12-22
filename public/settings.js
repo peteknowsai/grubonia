@@ -10,7 +10,9 @@ export const NIGHT = {
   choiceHours: 24, // how long a short cook has to choose before orders move
   closeDaysBefore: 2, closeHour: 21, // orders close Friday, 9 at night
   slots: ['5:30', '6:00', '6:30'],
-  tripHours: 2, // state limit: one trip, two hours
+  // The goal the rider sees. The app never blocks or refunds on it. Colorado's own limit is two hours, one trip:
+  // https://cdphe.colorado.gov/dehs/cf/2027-tamale-act/frequently-asked-questions (read December 22, 2026).
+  tripHours: 2,
 };
 
 export const MENU = { min: 20, minLow: 6, minHigh: 60, capHigh: 100, priceHigh: 60, holdF: 135 };

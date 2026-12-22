@@ -85,7 +85,7 @@ test('the whole month', async () => {
     for (const o of k.orders) await who[c].ok('kitchen/pack', { line: o.line });
   }
 
-  // Handover: one trip, two hours at most.
+  // Handover: one trip.
   await until(desk, '2027-06-06', 17, 30);
   for (const c of on) await who.Remy.ok('ride/got', { cook: c.toLowerCase() });
   await until(desk, '2027-06-06', 18);
@@ -121,27 +121,33 @@ test('the whole month', async () => {
   console.log(`# neighbors paid $${paid / 100}, cooks were paid $${got / 100}`);
 });
 
-test('past two hours, food goes back and so does the money', async () => {
+test('two hours is a goal: dinner can still be handed over after it, and the rider says if it couldn’t be', async () => {
   await desk.ok('desk/start', { scene: 'selling' });
   const lupe = await app.person().be('Lupe'), remy = await app.person().be('Remy');
   await remy.ok('ride/take', {}); await until(desk, '2027-06-06', 17);
-  const k = (await lupe.ok('kitchen')).menu;
+  const k = (await lupe.ok('kitchen')).menu, back = async () => (await desk.ok('desk')).audit.cooks.find(c => c.name === 'Lupe').back;
   for (let s = 0; s < k.plan.length - 1; s++) await lupe.ok('kitchen/step', { step: s, f: 170 });
   for (const o of k.orders) await lupe.ok('kitchen/pack', { line: o.line });
-  const alone = async () => (await remy.ok('ride')).drops.find(d => d.out && !d.done);
+  const first = (await remy.ok('ride')).drops[0].id;
+  assert.equal((await remy.raw('ride/missed', { order: first })).status, 409, 'not on the bike yet');
   await remy.ok('ride/got', { cook: 'lupe' });
-  const d = await alone();
-  assert.equal((await remy.raw('ride/late', { order: d.id })).status, 409);
-  await until(desk, '2027-06-06', 19, 1);
-  assert.equal((await remy.raw('ride/done', { order: d.id })).status, 409);
-  await remy.ok('ride/done', { order: d.id, onTime: true });
-  assert.ok(!(await remy.ok('ride')).drops.find(x => x.id === d.id && !x.done), 'a rider who was on time can still say so');
-  await remy.ok('ride/done', { order: d.id, undo: true });
-  await remy.ok('ride/late', { order: d.id });
+  await until(desk, '2027-06-06', 21);
+  const [a, b] = (await remy.ok('ride')).drops.filter(d => d.out && !d.done), none = await back();
+  await remy.ok('ride/done', { order: a.id });
+  assert.ok((await remy.ok('ride')).drops.find(d => d.id === a.id).done, 'four hours on is still dinner');
+  assert.equal((await remy.raw('ride/missed', { order: a.id })).status, 409, 'not once it’s handed over');
+  assert.equal(await back(), none, 'the clock alone gives nothing back');
+  await remy.ok('ride/missed', { order: b.id });
+  const one = await back();
+  assert.ok(one > none);
+  // The rider forgets to tap for the rest. Those were on the bike, so the cook keeps those sales.
+  assert.ok((await remy.ok('ride')).drops.some(d => d.aboard));
+  await until(desk, '2027-06-07', 9);
+  assert.equal(await back(), one);
   assert.ok((await desk.ok('desk')).audit.ok);
 });
 
-test('one dish waiting on a slow kitchen: the late one is money back, the other still goes', async () => {
+test('one dish waiting on a slow kitchen: the rider can give up on one and still bring the other', async () => {
   await desk.ok('desk/start', { scene: 'selling' });
   const lupe = await app.person().be('Lupe'), eleni = await app.person().be('Eleni'), remy = await app.person().be('Remy'), ada = await app.person().be('Ada');
   await ada.ok('me', { card: 'pm_card_visa' });
@@ -149,11 +155,9 @@ test('one dish waiting on a slow kitchen: the late one is money back, the other 
   await remy.ok('ride/take', {}); await until(desk, '2027-06-06', 17);
   const pack = async (cook, f = 170) => { const k = (await cook.ok('kitchen')).menu; for (let s = 0; s < k.plan.length - 1; s++) await cook.ok('kitchen/step', { step: s, f }); for (const o of k.orders) await cook.ok('kitchen/pack', { line: o.line }); };
   await pack(lupe); await remy.ok('ride/got', { cook: 'lupe' });
-  await until(desk, '2027-06-06', 19, 30);
-  assert.equal((await remy.ok('ride')).drops.find(d => d.id === order).late, true);
-  await pack(eleni); await remy.ok('ride/got', { cook: 'eleni' });
-  assert.equal((await remy.raw('ride/done', { order, onTime: true })).status, 409, 'it can’t have been on time if a dish left the kitchen later');
-  await remy.ok('ride/late', { order }); await remy.ok('ride/done', { order });
+  assert.equal((await remy.raw('ride/done', { order })).status, 409, 'not with a dish still in a kitchen');
+  await remy.ok('ride/missed', { order });
+  await pack(eleni); await remy.ok('ride/got', { cook: 'eleni' }); await remy.ok('ride/done', { order });
   const { audit } = await desk.ok('desk'), a = audit.neighbors.find(n => n.name === 'Ada Sample');
   assert.ok(audit.ok); assert.deepEqual([a.charged, a.back], [3300, 1500]);
 });

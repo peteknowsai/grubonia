@@ -114,9 +114,10 @@ export class Town extends DurableObject<Env> {
     const open = this.all("SELECT l.id FROM lines l JOIN menus m ON m.id=l.menu_id JOIN nights n ON n.id=m.night_id WHERE n.closed=1 AND l.status='asking'");
     if (open.length) { open.forEach(l => this.refundLine(l.id, 'no answer')); return true; }
     if (n.closed && now >= endAt(n.date)) {
-      // Packed for pickup means it was on the porch. Anything else not marked handed over is money back.
-      const left = this.all("SELECT l.id, l.packed_at, o.way FROM lines l JOIN orders o ON o.id=l.order_id JOIN menus m ON m.id=l.menu_id WHERE m.night_id=? AND l.status='paid' AND l.done_at IS NULL", n.id);
-      for (const l of left) if (l.packed_at && l.way === 'pickup') this.all('UPDATE lines SET done_at=? WHERE id=?', endAt(n.date), l.id); else this.refundLine(l.id, 'never came');
+      // Packed for pickup means it was on the porch, and on the bike means it got there unless the rider said not.
+      // Food that never left a kitchen is money back.
+      const left = this.all("SELECT l.id, l.packed_at, l.out_at, o.way FROM lines l JOIN orders o ON o.id=l.order_id JOIN menus m ON m.id=l.menu_id WHERE m.night_id=? AND l.status='paid' AND l.done_at IS NULL", n.id);
+      for (const l of left) if (l.out_at || (l.packed_at && l.way === 'pickup')) this.all('UPDATE lines SET done_at=? WHERE id=?', endAt(n.date), l.id); else this.refundLine(l.id, 'never came');
       this.all('UPDATE nights SET done=1 WHERE id=?', n.id);
       return true;
     }

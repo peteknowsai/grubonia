@@ -99,6 +99,11 @@ const WALKS = {
     await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Lupe/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
     while (await p.locator('[data-do=handed]:not([data-undo])').count()) { const n = await p.locator('[data-do=handed]:not([data-undo])').count(); await p.locator('[data-do=handed]:not([data-undo])').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]:not([data-undo])').length < n, n); }
     const one = r.locator('[data-do=done]:not([data-undo])'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, n); }
+    await until(app.desk, '2027-06-06', 20, 30); await r.reload(); await r.see('Aim for'); await r.snap('41b-ride-past-goal-390'); // past the goal, nothing's blocked
+    const last = await one.count(); assert.ok(last); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, last);
+    const gave = r.locator('[data-do=missed]'), had = await gave.count(); let asks; assert.ok(had);
+    r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.first().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Priya the money back for 2 × tamales?');
+    r.once('dialog', d => d.accept()); await gave.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=missed]').length < n, had);
     await p.goto('/kitchen/earned'); await p.see('You kept'); await p.snap('42-earned-390');
     await until(app.desk, '2027-06-07', 9); await p.goto('/kitchen/earned'); await p.getByRole('button', { name: 'Cook again July 4' }).tap(); await p.see('20 short.');
     await p.goto('/desk'); await p.see('Every dollar adds up.');
