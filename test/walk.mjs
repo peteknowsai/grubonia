@@ -101,6 +101,11 @@ const WALKS = {
     const refuse = (status, error) => r => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
     assert.equal(await wrongFirst(refuse(409, 'That one didn’t save.')), 2); await p.see('That one didn’t save.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 1);
     await p.locator('[data-do=pack]:not(:checked)').first().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
+    // A tick made while another button is still saving isn't lost either.
+    await p.goto('/kitchen/sell'); await p.route('**/api/kitchen/drop', async r => { await new Promise(ok => setTimeout(ok, 900)); await refuse(409, 'Not now.')(r); });
+    await p.getByText('Can’t cook after all?').tap(); await p.locator('[data-do=drop]').tap(); await p.locator('.tabs a[href$=pack]').tap(); await p.see(/box(es)? to go\.$/); const saved = p.waitForResponse('**/api/kitchen/pack'); await p.locator('[data-do=pack]:not(:checked)').first().tap(); assert.equal((await saved).status(), 200);
+    await p.unroute('**/api/kitchen/drop'); await p.reload(); await p.see(/box(es)? to go\.$/); assert.equal(await p.locator('[data-do=pack]:checked').count(), 3); await p.locator('[data-do=pack]:checked').last().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
+    await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/);
     // A tap fails after they've moved on: the next screen says it was that tap.
     await p.route('**/api/kitchen/pack', async r => { await new Promise(ok => setTimeout(ok, 700)); await refuse(409, 'That one didn’t save.')(r); });
     await p.locator('[data-do=pack]:checked').first().tap(); await p.locator('.tabs a[href$=sell]').tap(); await p.see('Your last tap didn’t save.'); await p.unroute('**/api/kitchen/pack'); await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/);

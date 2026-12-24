@@ -180,6 +180,7 @@ function inTurn(job) {
   const who = S.town?.me?.id, at = location.pathname, behind = waiting++ > 0;
   turn = turn.catch(() => {}).then(async () => {
     try {
+      while (S.busy) await new Promise(ok => setTimeout(ok, 50)); // another button's still saving
       // Signed out, or someone else signed in, since the tap: it isn't theirs to finish.
       if (place().a === 'sign-in' || S.town?.me?.id !== who) return;
       const words = behind ? S.oops : '', here = location.pathname;
