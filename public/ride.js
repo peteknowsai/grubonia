@@ -1,5 +1,5 @@
 // What the rider sees, the printed labels, and the test desk.
-import { TZ } from '/settings.js';
+import { STATE, TZ } from '/settings.js';
 import { label } from '/kitchen.js';
 import { dock, head, html, oops, st, time, usd } from '/lib.js';
 
@@ -14,6 +14,9 @@ export function ride(S) {
 <div><h2 class="h3">Kitchens</h2>${cooks.map(c => html`<div class="item">${st('flyer')}<span>${c.cook}<br><span class="soft small">${c.address}</span><br><a class="link small" href="/labels/${c.id}">${c.boxes} labels</a></span>${c.got ? html`<i class="tick" role="img" aria-label="Picked up">✓</i>` : !c.bags ? html`<span class="soft small">Pickup only</span>` : html`<button class="do" data-do="got" data-cook="${c.id}" ${!(tonight && c.packed) && html`disabled`} aria-label="${c.packed ? `Got ${c.bags} ${c.bags === 1 ? 'bag' : 'bags'} from ${c.cook}` : `${c.cook}, not packed yet`}">${c.packed ? `Got ${c.bags} ${c.bags === 1 ? 'bag' : 'bags'}` : 'Not packed yet'}</button>`}</div>`)}</div>
 ${drops.length > 0 && html`<div><h2 class="h3">Drop-offs</h2>${drops.map(d => html`<div class="item"><span>${d.name}, ${d.slot}${d.address && html`<br>${d.address}`}<br><span class="soft small">${d.what}</span>${d.out && !d.done && html`<br>Aim for ${time(d.by)}`}${!d.done && !d.out && html`<br><span class="soft small">Waiting on ${d.wait.join(' and ')}</span>`}</span>${d.done ? html`<i class="tick" role="img" aria-label="Delivered">✓</i>${tonight && html`<button class="link" data-do="done" data-order="${d.id}" data-undo="1" aria-label="Undo, ${d.name} doesn’t have it yet">Undo</button>`}` : d.by && html`<div class="two">${d.out && html`<button class="do" data-do="done" data-order="${d.id}" aria-label="Handed over to ${d.name}">Handed over</button>`}<button class="link small" data-do="missed" data-order="${d.id}" data-name="${d.name}" data-what="${d.aboard}" data-lines="${d.lines}" aria-label="Couldn’t deliver, money back for ${d.name}">Couldn’t deliver</button></div>`}</div>`)}</div>`}`);
 }
+
+/** Colorado wants its words where the food changes hands. */
+export const sign = S => html`${head(S.town.me?.cook ? '/kitchen/papers' : '/', S.town.me?.cook ? `${S.town.me.cook.cook}’s kitchen` : 'Grubonia')}<main><div class="app noprint" style="padding-bottom:20px"><h1>My door sign</h1><p style="margin-top:10px">Colorado wants this up wherever you hand out dinner.</p></div><div class="sign"><h2>Dinner’s here.</h2><p>${STATE.website}</p><p>${STATE.url}</p></div></main>${dock(html`<button class="btn" data-do="print">Print my sign</button>`)}`;
 
 export function labels(S) {
   const d = S.data, sheet = d.labels.flatMap(l => Array(l.count).fill(l));

@@ -86,7 +86,13 @@ legend{padding:0}
 .foot{display:flex;flex-wrap:wrap;gap:0 20px}
 .num,.tot,.row b,.step b{font-variant-numeric:tabular-nums}
 .quiet{padding:24px 0}
-@media print{.head,.dock,.noprint{display:none!important}body{background:#fff}.sheet{padding:0;max-width:none}}
+/* The real town's front page and sign-in */
+.places{grid-column:1/-1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}.places li{display:grid}.place{padding:20px 14px;text-align:center;font-weight:800;display:grid;gap:14px;justify-items:center;align-content:space-between}
+.place .plate{width:min(100%,170px);margin:0}.place .plate p{font-size:19px;padding:15%;overflow-wrap:anywhere}
+.field .code{font:400 44px Caprasimo,Georgia,serif;letter-spacing:.18em;text-align:center}
+.sign{background:#fff;color:#000;border:3px solid #000;max-width:720px;margin:0 auto 140px;padding:48px 36px;text-align:center;font-size:clamp(18px,5vw,26px);overflow-wrap:anywhere}.sign>*+*{margin-top:26px}
+.plate p[data-long]{font-size:16px}
+@media print{.sign{margin:0 auto}.head,.dock,.noprint{display:none!important}body{background:#fff}.sheet{padding:0;max-width:none}}
 @media screen and (max-width:760px){.sheet{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}.grid>*,.dish.big{grid-column:auto}.mast,.how{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.dish .art{height:250px}}
+@media(max-width:760px){.places{grid-template-columns:repeat(2,minmax(0,1fr))}.places li:first-child{grid-column:1/-1}.grid{grid-template-columns:minmax(0,1fr)}.grid>*,.dish.big{grid-column:auto}.mast,.how{grid-template-columns:minmax(0,1fr)}.four{grid-template-columns:repeat(2,minmax(0,1fr))}.dish .art{height:250px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

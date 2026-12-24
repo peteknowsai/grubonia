@@ -4,5 +4,5 @@
     "types": ["@cloudflare/workers-types"], "strict": true, "noEmit": true, "allowJs": true,
     "allowImportingTsExtensions": true, "skipLibCheck": true, "erasableSyntaxOnly": true
   },
-  "include": ["src"]
+  "include": ["src", "convex"]
 }

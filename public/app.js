@@ -1,8 +1,9 @@
 // Where each address goes, what each button does, and keeping the screen up to date.
-import { MENU } from '/settings.js';
+import { COPY, MENU } from '/settings.js';
 import * as eat from '/eat.js';
 import * as cook from '/kitchen.js';
 import * as rider from '/ride.js';
+import * as join from '/join.js';
 
 const CART = 'grubonia.plate', WHO = 'grubonia.who', $ = s => document.querySelector(s);
 const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', night: '', key: crypto.randomUUID() });
@@ -39,13 +40,24 @@ function forget() { $('#view').textContent = shown = ''; S.form = {}; }
 
 // ---- Screens ----
 
-const TITLES = { plate: 'My plate', pay: 'Pay', track: 'My dinner', 'sign-in': 'Sign in', cooks: 'Cook with us', ride: 'My ride', labels: 'Labels', desk: 'Test desk' };
+const TITLES = { plate: 'My plate', pay: 'Pay', track: 'My dinner', 'sign-in': 'Sign in', cooks: 'Cook with us', place: 'My place', code: 'My code', chair: 'My chair', sign: 'Door sign', ride: 'My ride', labels: 'Labels', desk: 'Test desk' };
 const DATA = { track: () => 'track', kitchen: () => 'kitchen', ride: () => 'ride', labels: id => 'labels/' + id, desk: () => 'desk' };
 const place = () => { const [a = '', b = '', c] = location.pathname.split('/').slice(1); return { a, b, c }; };
 const view = () => {
   if (S.broken) return eat.broken(S);
   const { a, b, c } = place();
   if (c) return eat.lost();
+  if (S.town.real) switch (a) {
+    case '': return join.table(S);
+    case 'place': case 'cooks': return join.place(S);
+    case 'sign-in': return join.signIn(S);
+    case 'code': return join.code(S);
+    case 'chair': return join.chair(S);
+    case 'kitchen': return b && b !== 'papers' ? eat.lost() : cook.kitchen(S, 'papers');
+    case 'labels': return rider.labels(S);
+    case 'sign': return rider.sign(S);
+    default: return eat.lost();
+  }
   switch (a) {
     case '': return eat.home(S);
     case 'dish': return eat.dish(S, b);
@@ -58,6 +70,7 @@ const view = () => {
     case 'see': return cook.kitchen({ ...S, data: cook.tour(b) }, b || 'papers', '/see');
     case 'ride': return rider.ride(S);
     case 'labels': return rider.labels(S);
+    case 'sign': return rider.sign(S);
     case 'desk': return rider.desk(S);
     default: return eat.lost();
   }
@@ -243,6 +256,9 @@ const DO = {
   swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, menu: +d.menu, style: d.style })),
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
+  newCode: () => act(async () => { const r = await ask('code', { email: S.form.email }); S.form.practice = r.practice; say('We sent a new code.'); }),
+  leave: () => confirm(S.town.me?.cook ? 'Give up your place and take you off the list? We’ll delete what you gave us.' : 'Take you off the list? We’ll delete your email.') && act(async () => { await ask('leave', {}); newPerson(); S.form = {}; S.busy = false; await go('/'); }),
+  tell: async () => { try { await navigator.clipboard.writeText(COPY.table.tell.replace('{site}', location.origin)); S.copied = 'tell'; say('Copied'); } catch { S.oops = 'Couldn’t copy here. Tell them about Grubonia yourself.'; } draw(); },
   signOut: () => act(async () => { await ask('sign-out', {}); newPerson(); S.cart = freshCart(); S.form = {}; saveCart(); }),
   again: () => location.reload(), // on the private copy, this is also what brings back the sign-in page
   startMin: d => { S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
@@ -272,7 +288,14 @@ const DO = {
 const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d => d.id === key.split(':')[0]); say(d ? `${n} ${d.short} on your plate` : ''); };
 
 const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
+/** Sends a code, and keeps what they typed until it comes back. */
+const sendCode = f => act(async () => { S.form = { ...f }; const r = await ask('code', { email: f.email }); S.form = { ...f, practice: r.practice }; S.busy = false; await go('/code'); });
+/** They're in: to their papers, or their chair if they're hungry or the places ran out. */
+async function settle(r) { S.form = {}; S.busy = false; await go(r.town.me.cook ? '/kitchen/papers' : '/chair'); if (r.full) notice('The last place just went. We saved you a chair.'); }
 const FORMS = {
+  hungry: sendCode, hello: sendCode,
+  place: f => S.town.me ? act(async () => settle(await ask('place', f))) : sendCode(f),
+  code: f => act(async () => { const { practice, ...rest } = S.form, r = await ask('sign-in', { ...rest, ...f }); newPerson(); await settle(r); }),
   signIn: f => act(async () => { const was = S.town.me?.id; const { town } = await ask('sign-in', f); newPerson(); if (was && was !== town.me.id) { S.cart = freshCart(); saveCart(); } S.form = {}; S.busy = false; await go(next()); }),
   pay: f => {
     let body = seen(), who = S.town?.me?.id;
@@ -299,6 +322,9 @@ async function newKitchen(who) {
   S.form = {}; S.busy = false;
   await go('/kitchen/papers');
 }
+
+// The plate says what they'd make, as they type it.
+document.addEventListener('input', e => { if (e.target.matches('[data-form=place] [name=dish]')) { const p = $('#place .plate p'); p.textContent = e.target.value || COPY.table.ask; p.toggleAttribute('data-long', p.textContent.length > 24); } });
 
 // The tour is for looking: its buttons don't do anything but copy.
 const looking = name => place().a === 'see' && name !== 'copy';

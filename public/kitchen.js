@@ -24,32 +24,34 @@ export function kitchen(S, tab, base = '/kitchen') {
   const k = S.data, view = { papers, sell, pack, earned }[tab];
   if (!view) return lost();
   const [body, foot] = view(S, k, base !== '/kitchen');
-  return html`${head(base === '/kitchen' ? '/' : '/cooks', `${k.cook.cook}’s kitchen`)}<main class="app gap"><nav class="tabs" aria-label="Kitchen">${TABS.map(([t, words]) => html`<a href="${base}/${t}" ${t === tab && html`aria-current="page"`}>${words}</a>`)}</nav>${oops(S.oops)}${body}</main>${foot && dock(foot)}`;
+  return html`${head(base === '/kitchen' ? '/' : '/cooks', `${k.cook.cook}’s kitchen`)}<main class="app gap">${!S.town.real && html`<nav class="tabs" aria-label="Kitchen">${TABS.map(([t, words]) => html`<a href="${base}/${t}" ${t === tab && html`aria-current="page"`}>${words}</a>`)}</nav>`}${oops(S.oops)}${body}</main>${foot && dock(foot)}`;
 }
 
 export const label = l => html`<div class="label"><h2>${l.dish}</h2><p><b>Made ${l.made.replace(/(\d+)-(\d+)-(\d+)/, '$2/$3/$1')}</b></p><p><b>Ingredients:</b> ${l.ing.replace(/^./, c => c.toLowerCase())}</p><p><b>${l.full}</b>, ${l.county} County<br>${l.phone}<br>Registration ${l.number}</p><p>${STATE.label}</p><p>${STATE.url}</p></div>`;
 
 function papers(S, k, tour) {
-  const { cook: c, missing, menu: m } = k, has = x => !missing.includes(x), live = m && !m.over && m.status !== 'off';
+  const real = S.town.real, { cook: c, menu: m } = k, missing = real ? k.missing.filter(x => x !== 'bank') : k.missing, has = x => !missing.includes(x), live = m && !m.over && m.status !== 'off';
   const waiting = missing.length === 1 && missing[0] === 'number' && c.applied && !c.reg_number, nextUp = missing[0];
   const paper = (id, sticker, title, body, state) => {
     const ok = has(id), row = html`${st(sticker)}<span>${title}${state && html`<br><span class="soft small">${state}</span>`}</span>${ok ? html`<i class="tick" aria-label="Done">✓</i>` : body && id === nextUp && html`<span class="next">Next</span>`}`;
     return tour || !body ? html`<div class="item">${row}</div>` : html`<details class="paper" data-paper="${id}" ${(S.open ?? nextUp) === id && html`open`}><summary class="item">${row}</summary>${body}</details>`;
   };
   const save = html`<button class="btn" ${S.busy && html`disabled`}>Save</button>`, out = (to, words) => html`<a class="link" href="${to}" target="_blank" rel="noreferrer">${words}</a>`;
-  return [html`<h1 data-say>${!missing.length ? 'All set to sell.' : waiting ? 'Waiting on Colorado.' : 'Let’s get you set.'}</h1><div>
+  return [html`<h1 data-say>${!missing.length ? real ? 'Your papers are done.' : 'All set to sell.' : waiting ? 'Waiting on Colorado.' : 'Let’s get you set.'}</h1>${real && !missing.length && html`<p>${COPY.table.chair}</p>`}<div>
 ${paper('dish', pic(c), c.dish, live ? null : html`<form class="gap" data-form="dish">${field('Your dish', 'dish', { value: c.dish, max: 40 })}${field('Price, in dollars', 'price', { value: c.price ? c.price / 100 : '', mode: 'numeric', max: 3 })}${field('One plate is', 'get', { value: c.get, holder: 'Three tamales' })}
 <label class="field">Every ingredient<textarea name="ing" maxlength="600" required placeholder="Peaches, flour (wheat), butter (milk), sugar">${c.ing}</textarea></label>${field('Allergens', 'has', { value: c.has, max: 120, holder: 'Contains wheat and milk', hint: 'Or say None.' })}
+<p class="small">${COPY.notAllowed}</p>
 <label class="check"><input type="checkbox" name="meat" ${!!c.meat && html`checked`}>It has meat</label>${save}</form>`)}
-${paper('class', 'thermometer', 'Food safety class', html`<form class="gap" data-form="class"><p class="small">Pick one that covers time and temperature. You’ll need the certificate to register.</p>${out(k.links.training, 'See Colorado’s list')}
+${paper('class', 'thermometer', 'Food safety class', html`<form class="gap" data-form="class"><p class="small">Pick one that covers time and temperature. You’ll need the certificate to register. ${COPY.classFacts}</p>${out(k.links.training, 'See Colorado’s list')}
 ${field('Day you finished', 'day', { type: 'date', value: c.class_on })}<label class="check"><input type="checkbox" name="covers" required ${!!c.class_on && html`checked`}>It covered time and temperature</label>${save}</form>`)}
 ${paper('number', 'certificate', 'Colorado registration', html`<form class="gap" data-form="number"><p class="small">You sign up on Colorado’s own page, once a year. We couldn’t find a published fee.</p>${out(k.links.register, 'Open Colorado’s page')}
-${!c.applied && html`<button type="button" class="btn alt" data-do="applied">I’ve sent it in</button>`}${field('Your number', 'number', { value: c.reg_number, max: 40, holder: 'SAMPLE-0123', hint: 'Practice run: make one up that starts with SAMPLE-.' })}${field('Day you registered', 'day', { type: 'date', value: c.reg_on || k.today })}${save}</form>`, !has('number') && (c.reg_number && c.class_on ? 'Runs out before dinner. Renew it, then save the new date.' : !!c.applied && 'Sent in. Add your number when it comes.'))}
+${!c.applied && html`<button type="button" class="btn alt" data-do="applied">I’ve sent it in</button>`}${field('Your number', 'number', { value: c.reg_number, max: 40, ...(!real && { holder: 'SAMPLE-0123', hint: 'Practice run: make one up that starts with SAMPLE-.' }) })}${real && field('Phone or email for your label', 'contact', { value: c.phone, hint: 'Colorado wants one on every box, so anyone who eats your food can reach you.' })}${field('Day you registered', 'day', { type: 'date', value: c.reg_on || k.today })}${save}</form>`, !has('number') && (c.reg_number && c.class_on ? 'Runs out before dinner. Renew it, then save the new date.' : !!c.applied && 'Sent in. Add your number when it comes.'))}
 ${!!c.meat && paper('meat', 'grocery-bag', 'My meat comes from an inspected source', html`<div class="gap in">${out(k.links.meat, 'What Colorado says')}<button class="btn" data-do="meat">Yes, it does</button></div>`)}
-${paper('bank', 'coin-purse', has('bank') ? 'Bank connected' : 'Connect your bank', has('bank') ? null : html`<div class="gap in"><p class="small">${k.bankIsPretend ? 'A pretend bank for now. No real money moves.' : 'You’ll finish on Stripe’s test page.'}</p><button class="btn" data-do="bank">Connect my bank</button></div>`)}
+${real ? html`<div class="item">${st('coin-purse')}<span>Your bank<br><span class="soft small">Once dinners open</span></span></div>` : paper('bank', 'coin-purse', has('bank') ? 'Bank connected' : 'Connect your bank', has('bank') ? null : html`<div class="gap in"><p class="small">${k.bankIsPretend ? 'A pretend bank for now. No real money moves.' : 'You’ll finish on Stripe’s test page.'}</p><button class="btn" data-do="bank">Connect my bank</button></div>`)}
 ${paper('number', 'flyer', has('number') ? 'Labels, coming with your rider' : 'Labels, once your number’s in', null)}</div>
-${has('number') && has('dish') && html`${label({ dish: c.dish, made: k.night.date, ing: c.ing, full: c.full, county: COUNTY, phone: c.phone, number: c.reg_number })}${!tour && html`<a class="link" href="/labels/${c.id}">See my label sheet</a>`}`}`,
-    !tour && !missing.length && k.canOpen && html`<button class="btn" data-do="open" ${S.busy && html`disabled`}>Put it on the menu for ${k.opensFor}</button>`];
+${has('number') && has('dish') && html`${label({ dish: c.dish, made: k.night.date, ing: c.ing, full: c.full, county: COUNTY, phone: c.phone, number: c.reg_number })}${!tour && html`<a class="link" href="/labels/${c.id}">See my label sheet</a>`}`}
+<nav class="foot" aria-label="More"><a class="link" href="/sign">Print my door sign</a><a class="link" href="/guide.pdf" target="_blank">The one-page guide</a>${real && html`<button class="link" data-do="leave">Give up my place</button>`}</nav>`,
+    !real && !tour && !missing.length && k.canOpen && html`<button class="btn" data-do="open" ${S.busy && html`disabled`}>Put it on the menu for ${k.opensFor}</button>`];
 }
 
 const fill = (words, k) => words.replace(/\{(\w+)\}/g, (_, w) => ({ dish: k.cook.inPost ?? k.cook.dish, price: k.menu.price / 100, day: k.night.day, left: k.menu.cap - k.menu.taken, need: k.menu.min - k.menu.sold })[w] ?? '');

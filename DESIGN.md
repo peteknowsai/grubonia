@@ -51,7 +51,7 @@ Stickers have a small soft shadow. Buttons sit on a 4px solid edge and press dow
 Tiles are square. Buttons, boxes and fields are 6px. Only small tags and step buttons are round.
 
 ## Components
-Tile, sticker, sold bar with a mark at the minimum, fixed foot button, plate, tray, papers checklist, notice, label. All in `public/style.css` and `public/lib.js`.
+Tile, sticker, sold bar with a mark at the minimum, fixed foot button, plate, tray, papers checklist, notice, label, place (a tile holding a named plate), code field, door sign. All in `public/style.css` and `public/lib.js`.
 
 ## Do's and Don'ts
 - Do use the stickers in `public/s`. Don't draw new ones without Pete, and never use photos.
