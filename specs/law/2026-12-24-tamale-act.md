@@ -37,7 +37,7 @@ Checked December 24, 2026. These are working notes, not legal advice.
 
 ## What isn't clear
 
-1. **The shared rider.** Nothing found says one rider may carry several cooks' food. The closest fit is each cook naming the rider as their representative. Ask the state in writing. Pickup from the cook avoids the question.
+1. **The shared rider.** Nothing found says one rider may carry several cooks' food. The closest fit is each cook naming the rider as their representative. Each cook names the rider as theirs.
 2. **Taking orders through Grubonia.** Online sales are allowed, and here the neighbor pays the cook directly. Nothing found covers a site shared by several cooks.
 3. **Whether registration is open.** An October 10 report said not yet. Nothing newer was found.
 4. **The fee.** The Act sets none, and none was found published.
@@ -54,14 +54,8 @@ Checked December 24, 2026. These are working notes, not legal advice.
 | **Fix** | **Home page.** "Every cook … is registered with Colorado" is only true if the server refuses any cook without a current number. It checks a number was typed, not that it's real. Someone must look each one up. |
 | Settled | **Where people live.** Pete, December 24: assume everyone is in Paonia. Nobody is asked, and labels say Delta County. |
 | **Fix** | **Foods left out.** Adding a dish doesn't warn about foods the law doesn't allow. |
-| Ask | The rider, shared ordering and side dishes, above. |
+| Settled | The rider, shared ordering and side dishes: the law doesn't say no, so they stay. |
 
-## Question to send the state
+## Decided
 
-To cdphe_cf@state.co.us, an address seen only in a search excerpt. Not sent. Pete decides.
-
-> Several registered cottage food producers in Paonia would each sell one hot dish on the same evening.
-> 1. May one volunteer rider deliver for all of them, if each names the rider as their designated representative?
-> 2. May neighbors order on one shared website, if each pays the cook directly and sees the disclaimer?
-> 3. Is a main dish packed with its own cold sides one "type of food product"?
-> 4. Is registration open, and is there a fee?
+Pete, December 24: nobody writes to the state. Where the law doesn't say no, Grubonia goes ahead: one rider for several cooks, one shared site, and plates with sides. Where it does say no, Grubonia follows it.
