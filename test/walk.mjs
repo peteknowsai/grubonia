@@ -68,7 +68,7 @@ const WALKS = {
     await p.getByText('See Linda’s kitchen').tap(); await p.see('All set to sell.'); await p.snap('21-tour-papers-390'); await p.goBack(); await p.see('What do people'); assert.equal(await p.inputValue('[name=dish]'), 'Peach <b>cobbler</b>');
     await p.tap('.dock button'); await p.see('Where do you cook'); await p.fill('[name=address]', '77 Sample Lane'); await p.fill('[name=phone]', '720-555-0177'); await p.fill('[name=password]', 'sample-dinner'); await p.snap('22-cooks-you-390');
     await p.tap('.dock button'); await p.see('Let’s get you set.'); assert.equal(await p.locator('#view b b').count(), 0, 'typed HTML stays text'); await p.snap('23-papers-start-390');
-    await p.fill('[name=dish]', 'Peach cobbler'); await p.fill('[name=price]', '12'); await p.fill('[name=get]', 'One big square'); await p.fill('[name=ing]', 'Peaches, flour (wheat), butter (milk), bacon, sugar, salt'); await p.fill('[name=has]', 'Contains wheat and milk'); await p.fill('[name=county]', 'Delta'); await p.getByText('It has meat').tap(); await p.getByRole('button', { name: 'Save' }).tap();
+    await p.fill('[name=dish]', 'Peach cobbler'); await p.fill('[name=price]', '12'); await p.fill('[name=get]', 'One big square'); await p.fill('[name=ing]', 'Peaches, flour (wheat), butter (milk), bacon, sugar, salt'); await p.fill('[name=has]', 'Contains wheat and milk'); await p.getByText('It has meat').tap(); await p.getByRole('button', { name: 'Save' }).tap();
     await p.getByText('It covered time and temperature').waitFor(); await p.fill('[data-paper=class] [name=day]', '2027-05-02'); await p.getByText('It covered time and temperature').tap(); await p.snap('24-papers-class-390'); await p.locator('[data-paper=class]').getByRole('button', { name: 'Save' }).tap();
     await p.getByRole('button', { name: 'I’ve sent it in' }).tap(); await p.see('Sent in. Add your number when it comes.');
     assert.equal(await p.locator('.label').count(), 0, 'no label before the number');
@@ -84,16 +84,13 @@ const WALKS = {
     const p = await browser(app, PHONE), r = await browser(app, PHONE);
     await next(app.desk); await p.be('Nora', '/kitchen/sell'); await p.see('1 short.'); await p.snap('30-sell-short-390'); await p.getByRole('button', { name: 'Cook anyway' }).tap(); await p.see('You’re cooking!');
     await p.be('Ben', '/kitchen/sell'); await p.getByRole('button', { name: 'Let them swap' }).tap(); await p.see('Not this month.'); await p.snap('31-sell-not-this-month-390');
-    await p.be('Linda', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/cook'); await p.see('Your list is ready Friday night.');
+    await p.be('Linda', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/pack'); await p.see('26 plates so far.');
     await r.be('Remy'); await r.see('Ride Sunday'); await r.snap('33-ride-offer-390'); await r.getByRole('button', { name: 'I’ll ride' }).tap(); await r.see('You’re riding.');
     await until(app.desk, '2027-06-05', 9);
-    await p.goto('/kitchen/cook'); await p.see('Shop for 26 plates.'); await p.getByText('Masa').tap(); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.waitForFunction(() => document.querySelector('[name=dollars]').defaultValue === '104'); await p.snap('34-shopping-390');
+    await p.goto('/kitchen/pack'); await p.see('You pack them Sunday, June 6.'); await p.snap('34-before-packing-390');
     await r.goto('/ride'); await r.see('Kitchens'); await r.snap('35-ride-saturday-390'); await r.getByText('26 labels').tap(); await r.see('26 boxes'); assert.equal(await r.locator('.sheet .label').count(), 26); await r.snap('36-labels-390');
     await r.pdf({ path: `${out}/labels-linda.pdf`, format: 'Letter' }).catch(() => {});
-    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Braise the pork'); await p.snap('37-cook-390');
-    await p.fill('[name=f]', '195'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('78 tamales, gloves on'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Both pots'); await p.getByRole('button', { name: 'Done' }).tap();
-    await p.see('135°F or hotter'); await p.fill('[name=f]', '128'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Keep it on the heat.'); await p.snap('38-too-cool-390');
-    await p.fill('[name=f]', '162'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Pack the boxes.'); await p.snap('39-pack-390');
+    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Pack the boxes.'); await p.snap('39-pack-390');
     for (const box of await p.locator('[data-do=pack]').all()) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-line="${o}"]`)?.checked, await box.getAttribute('data-line')); }
     await p.see('Bags are ready.'); await p.snap('40-bags-390');
     await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Linda/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
@@ -104,7 +101,7 @@ const WALKS = {
     const gave = r.locator('[data-do=missed]'), had = await gave.count(); let asks; assert.ok(had);
     r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.first().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Paige the money back for 2 × tamales?');
     r.once('dialog', d => d.accept()); await gave.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=missed]').length < n, had);
-    await p.goto('/kitchen/earned'); await p.see('You kept'); await p.snap('42-earned-390');
+    await p.goto('/kitchen/earned'); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.see('You kept'); await p.snap('42-earned-390');
     await until(app.desk, '2027-06-07', 9); await p.goto('/kitchen/earned'); await p.getByRole('button', { name: 'Cook again July 4' }).tap(); await p.see('20 short.');
     await p.goto('/desk'); await p.see('Every dollar adds up.');
   },
@@ -142,7 +139,7 @@ const WALKS = {
     const p = await browser(app, PHONE), q = await p.context().newPage(), ben = await app.person().be('Ben');
     // Ben changes his dish while Ada is on the pay page. She isn't charged, and can add the new one.
     await p.be('Ada', '/dish/ben'); await p.locator('[data-do=add]').tap(); await p.see('Pay $17').catch(() => {}); await p.goto('/pay');
-    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 59, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false }); await ben.ok('kitchen/open', {});
+    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 59, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', meat: false }); await ben.ok('kitchen/open', {});
     await p.locator('.dock .btn').tap(); await p.see('Ben changed the menu');
     assert.ok(!(await app.desk.ok('desk')).audit.neighbors.some(n => n.name === 'Ada Sample'), 'nothing charged');
     await p.goto('/dish/ben'); await p.locator('[data-do=add]').tap(); await p.locator('.dock .btn', { hasText: 'Pay $59' }).waitFor(); await p.reload(); await p.locator('.dock .btn', { hasText: 'Pay $59' }).waitFor();
@@ -192,7 +189,7 @@ const WALKS = {
     await app.desk.ok('desk/bank', { down: false }); await p.see('$17 went back to your card for Ben’s ramen.'); await ben.ok('kitchen/open', {});
     // Ben changes his dish, and another tab adds the new one. The pay page here goes back to the plate, where the new dish and its allergens show.
     await p.goto('/dish/ben'); await p.locator('[data-do=add]').tap(); await p.see('Ramen'); await p.goto('/pay'); await p.see('1 × Ramen');
-    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 17, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false }); await ben.ok('kitchen/open', {});
+    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 17, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', meat: false }); await ben.ok('kitchen/open', {});
     await q.goto('/dish/ben'); await q.locator('[data-do=add]').click(); await q.locator('#view').getByText('Shrimp bisque').first().waitFor();
     await p.see('Your plate changed in another tab.'); await p.see('Contains shellfish and milk'); assert.equal(new URL(p.url()).pathname, '/plate');
     assert.equal(await paid('Ada'), 9500);
@@ -260,7 +257,7 @@ const WALKS = {
     slow.go(); await sees(p, 'That card didn’t go through.'); await press(q); await sees(q, 'You’re in!'); assert.equal(await paid(), 1500);
     // Ben changes his dish while his ramen is being paid for. The new dish on the plate wasn't bought, so it stays.
     await add(p, 'ben'); await p.goto('/pay'); await sees(p, '1 × Ramen'); slow = await hold(p); await press(p); await slow.landed;
-    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 18, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false }); await ben.ok('kitchen/open', {});
+    await ben.ok('kitchen/drop', {}); await ben.ok('kitchen/dish', { dish: 'Shrimp bisque', price: 18, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', meat: false }); await ben.ok('kitchen/open', {});
     await add(q, 'ben'); await sees(q, 'Pay $18'); slow.go(); await p.waitForURL('**/track'); assert.equal(await paid(), 3200);
     await p.goto('/plate'); await sees(p, 'Pay $18'); await p.locator('[data-do=count][data-key=ben][data-n="-1"]').click();
     // Three of the last six are being paid for when a fourth goes on. The refresh leaves it alone, and it's still there after.

@@ -22,6 +22,8 @@ Your neighbor's best dish, not a restaurant's. It never competes with restaurant
 - A cook who falls short decides: cook anyway, or let the orders move. Neighbors choose a swap or their money back. Nobody is switched without choosing.
 - Addresses reach only the people who need them, when they need them.
 - The state registers cooks and does not inspect them. Never say or hint otherwise. Every meat dish gets the same words.
+- Cooks do their own shopping and cooking. Never plan it for them: no shopping lists, schedules or temperature logs.
+- Everyone here is in Paonia. Never ask where they live beyond the address dinner needs.
 
 ## Voice
 Plain, warm and short, like a neighbor. A heading and a button usually do it.

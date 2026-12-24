@@ -7,7 +7,7 @@ import { Oops, type Row, type Town } from './town.ts';
 
 const stops = (date: string): [string, number][] => [
   ['One week out', checkAt(date)], ['Short cooks’ time is up', chooseBy(date)], ['Orders close', closeAt(date)],
-  ['Saturday, shopping', at(addDays(date, -1), 9)], ['Sunday, cooking starts', at(date, 14)], ['Sunday, dinner’s packed', at(date, 17, 20)],
+  ['Saturday', at(addDays(date, -1), 9)], ['Sunday afternoon', at(date, 14)], ['Sunday, dinner’s packed', at(date, 17, 20)],
   ['Sunday, on the road', at(date, 17, 45)], ['Monday', at(addDays(date, 1), 9)],
 ];
 

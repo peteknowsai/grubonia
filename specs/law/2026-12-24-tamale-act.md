@@ -48,11 +48,12 @@ Checked December 24, 2026. These are working notes, not legal advice.
 
 | | Finding |
 | --- | --- |
-| Fits | One dish per cook, class with time and temperature, yearly number, county and phone on the label, disclaimer on the site, hot hand-over, gloves, meat check, paid directly, sales limits. |
-| **Fix** | **Cold parts.** Ellen's yogurt sauce goes inside a gyro the plan then holds at 135°F. Russ's slaw and salsa have no cold check at all. Pack cold parts separately and check 41°F or colder. |
+| Fits | One dish per cook, class with time and temperature, yearly number, county and phone on the label, disclaimer on the site, meat check, paid directly, sales limits. |
+| Done | **Cold parts.** Pete dropped the cooking plan and heat check on December 24. The Pack screen now reminds cooks of both limits: 135°F or hotter, 41°F or colder. Keeping to them is the cook's job. |
 | **Fix** | **Door sign.** The app prints labels but no sign for a cook's porch. |
 | **Fix** | **Home page.** "Every cook … is registered with Colorado" is only true if the server refuses any cook without a current number. It checks a number was typed, not that it's real. Someone must look each one up. |
-| **Fix** | **Cook's own words.** Sign-up doesn't ask whether they live in Colorado and cook at home, or warn about foods the law leaves out. |
+| Settled | **Where people live.** Pete, December 24: assume everyone is in Paonia. Nobody is asked, and labels say Delta County. |
+| **Fix** | **Foods left out.** Adding a dish doesn't warn about foods the law doesn't allow. |
 | Ask | The rider, shared ordering and side dishes, above. |
 
 ## Question to send the state

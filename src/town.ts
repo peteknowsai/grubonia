@@ -1,7 +1,7 @@
 // The town's one database and every rule about plates, nights and money.
 // Rule changes happen inside one synchronous transaction, so two people can't both take the last plate.
 import { DurableObject } from 'cloudflare:workers';
-import { ALL_SHORT, DISHES, MENU, NIGHT, PLAN } from '../public/settings.js';
+import { ALL_SHORT, DISHES, MENU, NIGHT } from '../public/settings.js';
 import { PretendPayments, StripePayments, refuseLiveKeys, type Charge, type Payments } from './payments.ts';
 import { addDays, checkAt, chooseBy, closeAt, dateOf, endAt, longDay, nightAfter } from './time.ts';
 import { handle } from './api.ts';
@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, pho
   customer TEXT NOT NULL DEFAULT '', card TEXT NOT NULL DEFAULT '', card_name TEXT NOT NULL DEFAULT '', rider INTEGER NOT NULL DEFAULT 0, sample INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tries(k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS cooks(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, cook TEXT NOT NULL, full TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL, county TEXT NOT NULL DEFAULT '',
+CREATE TABLE IF NOT EXISTS cooks(id TEXT PRIMARY KEY, user_id INTEGER NOT NULL UNIQUE, cook TEXT NOT NULL, full TEXT NOT NULL, phone TEXT NOT NULL, address TEXT NOT NULL,
   dish TEXT NOT NULL, price INTEGER NOT NULL DEFAULT 0, get TEXT NOT NULL DEFAULT '', ing TEXT NOT NULL DEFAULT '', has TEXT NOT NULL DEFAULT '', vegan_ing TEXT NOT NULL DEFAULT '', vegan_has TEXT NOT NULL DEFAULT '',
   meat INTEGER NOT NULL DEFAULT 0, meat_ok INTEGER NOT NULL DEFAULT 0, min INTEGER NOT NULL, cap INTEGER NOT NULL, class_on TEXT NOT NULL DEFAULT '', applied INTEGER NOT NULL DEFAULT 0,
   reg_number TEXT NOT NULL DEFAULT '', reg_on TEXT NOT NULL DEFAULT '', account TEXT NOT NULL DEFAULT '', bank_ready INTEGER NOT NULL DEFAULT 0, sample INTEGER NOT NULL DEFAULT 1);
@@ -27,10 +27,8 @@ CREATE TABLE IF NOT EXISTS nights(id INTEGER PRIMARY KEY, date TEXT NOT NULL UNI
   moved_from TEXT, moved_order INTEGER, rider_id INTEGER);
 CREATE TABLE IF NOT EXISTS menus(id INTEGER PRIMARY KEY, night_id INTEGER NOT NULL, cook_id TEXT NOT NULL, dish TEXT NOT NULL, get TEXT NOT NULL, ing TEXT NOT NULL, has TEXT NOT NULL, vegan_ing TEXT NOT NULL, vegan_has TEXT NOT NULL,
   price INTEGER NOT NULL, min INTEGER NOT NULL, cap INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'selling' CHECK(status IN ('selling','short','on','off')), steps INTEGER NOT NULL DEFAULT 0, spent INTEGER);
+  status TEXT NOT NULL DEFAULT 'selling' CHECK(status IN ('selling','short','on','off')), spent INTEGER);
 CREATE UNIQUE INDEX IF NOT EXISTS menus_live ON menus(night_id, cook_id) WHERE status!='off';
-CREATE TABLE IF NOT EXISTS temps(id INTEGER PRIMARY KEY, menu_id INTEGER NOT NULL, step INTEGER NOT NULL, f REAL NOT NULL, at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS shopped(menu_id INTEGER NOT NULL, item INTEGER NOT NULL, PRIMARY KEY(menu_id, item));
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, night_id INTEGER NOT NULL, key TEXT NOT NULL, asked TEXT NOT NULL, way TEXT NOT NULL CHECK(way IN ('bike','pickup')), slot TEXT NOT NULL, address TEXT NOT NULL,
   status TEXT NOT NULL CHECK(status IN ('paying','paid','failed')), created INTEGER NOT NULL, UNIQUE(user_id, key));
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, order_id INTEGER NOT NULL, menu_id INTEGER NOT NULL, key TEXT NOT NULL UNIQUE, amount INTEGER NOT NULL CHECK(amount > 0), account TEXT NOT NULL, customer TEXT NOT NULL, card TEXT NOT NULL,
@@ -41,11 +39,10 @@ CREATE TABLE IF NOT EXISTS refunds(id INTEGER PRIMARY KEY, line_id INTEGER NOT N
 CREATE INDEX IF NOT EXISTS lines_menu ON lines(menu_id, status);
 CREATE INDEX IF NOT EXISTS lines_order ON lines(order_id);
 CREATE INDEX IF NOT EXISTS payments_order ON payments(order_id);`;
-const TABLES = ['meta', 'users', 'sessions', 'tries', 'cooks', 'nights', 'menus', 'temps', 'shopped', 'orders', 'payments', 'lines', 'refunds'];
+const TABLES = ['meta', 'users', 'sessions', 'tries', 'cooks', 'nights', 'menus', 'orders', 'payments', 'lines', 'refunds'];
 
 /** The launch dish this cook is making, unless they've changed to one of their own. */
 export const launchDish = (c: Row) => DISHES.find(d => d.id === c.id && d.dish === c.dish);
-export const planOf = (c: Row): any[][] => launchDish(c)?.plan ?? PLAN;
 /** The first day a Colorado registration is no longer good. */
 export const regEnds = (day: string) => day && `${+day.slice(0, 4) + 1}${day.slice(4)}`;
 
@@ -355,7 +352,7 @@ export class Town extends DurableObject<Env> {
   /** What's missing before this cook can sell. */
   missing(c: Row, nightDate?: string) {
     return [
-      !(c.dish && c.price && c.get && c.ing && c.county) && 'dish', !c.class_on && 'class',
+      !(c.dish && c.price && c.get && c.ing) && 'dish', !c.class_on && 'class',
       !(c.reg_number && (!nightDate || nightDate < regEnds(c.reg_on))) && 'number',
       !!c.meat && !c.meat_ok && 'meat', !c.bank_ready && 'bank',
     ].filter(Boolean) as string[];

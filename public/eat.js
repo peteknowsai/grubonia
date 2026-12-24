@@ -88,7 +88,7 @@ export function signIn(S) {
 
 const allergens = d => (d.has || '').replace(/^Contains /, '').replace(/^./, c => c.toUpperCase());
 const diff = c => c > 0 ? `${usd(c)} more` : c < 0 ? `${usd(-c)} back` : 'Same price';
-const ROAD = [0, 0, 0, -60, 4, 46, 62];
+const ROAD = [0, 0, 0, 4, 46, 62];
 function plateStatus(o, n, tonight, current) {
   const live = o.lines.filter(l => !l.asking), s = live.length ? Math.min(...live.map(l => l.stage)) : 1, bike = o.way === 'bike';
   const undecided = live.filter(l => l.menu === 'short').map(l => l.cook);
@@ -96,7 +96,7 @@ function plateStatus(o, n, tonight, current) {
   if (!current) return ['Hope it was good.', n.day, s];
   if (tonight && s < 3) return ['Dinner’s tonight.', `${o.slot}, ${bike ? 'by bike' : 'you pick it up'}`, s];
   return [...[['You’re in!', `${n.day}, ${o.slot}, ${bike ? 'by bike' : 'you pick it up'}`], ['One week to go.', o.lines.some(l => l.asking) ? '' : undecided.length ? `${undecided.join(' and ')} is a few plates short and deciding now.` : 'Everyone you picked is cooking.'],
-    ['Orders are closed.', 'Your cooks shop Saturday.'], ['They’re cooking.', `${n.day}, ${o.slot}`], ['Packed and hot.', `${n.day}, ${o.slot}`],
+    ['Orders are closed.', 'Your cooks shop Saturday.'], ['Packed and hot.', `${n.day}, ${o.slot}`],
     bike ? ['On the bike!', 'Almost there'] : ['Ready on the porch.', 'Come on by'], ['Dinner’s here.', 'Eat it hot']][s], s];
 }
 function alertBox(l, o, options, n) {
@@ -118,10 +118,10 @@ ${o.lines.filter(l => l.asking).map(l => alertBox(l, o, options, n))}
 ${s > 2 && bike && current && html`<div class="road" aria-hidden="true">${st('bike', { css: `left:${ROAD[s]}%` })}</div>`}
 ${o.swaps.map(w => html`<p data-say>${w.short} it is.${w.more < 0 ? ` ${usd(-w.more)} comes back to you.` : w.more > 0 ? ` ${usd(w.more)} more, paid to ${w.cook}.` : ' Same price.'}</p>`)}
 ${[...o.back.filter(r => r.why !== 'swapped'), ...(i ? [] : whole)].map(r => html`<p data-say>${usd(r.amount)} ${r.done ? 'went back to your card' : 'is on its way back to you'} for ${r.cook}’s ${r.short.toLowerCase()}.</p>`)}
-<div>${o.lines.map(l => html`<div class="item">${st(pic(l), { r: l.tilt })}<span>${l.qty} × ${l.style === 'vegan' && 'Vegan '}${l.style === 'vegan' ? l.short.toLowerCase() : l.short}, ${l.cook}${l.need > 0 && html`<br><span class="soft small">${l.need} more and ${l.cook} cooks</span>`}${l.porch && l.stage < 6 && html`<br><span class="soft small">${l.porch}</span>`}<span class="steps" role="img" aria-label="${['Paid', 'Paid', 'Orders closed', 'Cooking', 'Packed', bike ? 'On the bike' : 'Ready on the porch', 'Handed over'][l.stage]}">${[2, 3, 4, 5, 6].map(k => html`<i class="${k <= l.stage ? 'on' : ''}"></i>`)}</span></span>${l.face && st(l.face)}</div>`)}</div>
+<div>${o.lines.map(l => html`<div class="item">${st(pic(l), { r: l.tilt })}<span>${l.qty} × ${l.style === 'vegan' && 'Vegan '}${l.style === 'vegan' ? l.short.toLowerCase() : l.short}, ${l.cook}${l.need > 0 && html`<br><span class="soft small">${l.need} more and ${l.cook} cooks</span>`}${l.porch && l.stage < 5 && html`<br><span class="soft small">${l.porch}</span>`}<span class="steps" role="img" aria-label="${['Paid', 'Paid', 'Orders closed', 'Packed', bike ? 'On the bike' : 'Ready on the porch', 'Handed over'][l.stage]}">${[2, 3, 4, 5].map(k => html`<i class="${k <= l.stage ? 'on' : ''}"></i>`)}</span></span>${l.face && st(l.face)}</div>`)}</div>
 <div class="box row"><span>Paid to ${[...new Set(o.lines.map(l => l.cook))].join(', ')}</span><b class="tot">${usd(o.lines.reduce((a, l) => a + l.price * l.qty, 0))}</b></div>
 ${o.canTakeBack && html`<button class="btn alt" data-do="backMoved" data-order="${o.id}">Money back</button>`}</section>`;
-  })}</main>${!current || live.every(o => o.lines.every(l => l.stage === 6)) ? dock(html`<a class="btn" href="/">Order again</a>`) : ''}`;
+  })}</main>${!current || live.every(o => o.lines.every(l => l.stage === 5)) ? dock(html`<a class="btn" href="/">Order again</a>`) : ''}`;
 }
 
 export const lost = (words = 'Nothing on this plate.') => html`${head()}<main class="app gap">${st('pot', { r: -3, css: 'height:210px;margin-inline:auto' })}<h1>${words}</h1></main>${dock(html`<a class="btn" href="/">See the dishes</a>`)}`;

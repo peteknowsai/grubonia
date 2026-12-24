@@ -28,8 +28,8 @@ export async function seed(t: Town, scene: string) {
     t.one('INSERT INTO users(name, phone, salt, pass, address, rider) VALUES(?,?,?,?,?,?) RETURNING *', name, phone, salt, pass, address, rider)!;
   for (const d of DISHES) {
     const [phone, address] = HOMES[d.id], u = person(d.full, phone, address);
-    t.all('INSERT INTO cooks(id, user_id, cook, full, phone, address, county, dish, price, get, ing, has, vegan_ing, vegan_has, meat, min, cap) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
-      d.id, u.id, d.cook, d.full, phone, address, 'Delta', d.dish, d.price * 100, d.get, d.ing, d.has, d.veganIng ?? '', d.veganHas ?? '', d.meat ?? 0, d.min, d.cap);
+    t.all('INSERT INTO cooks(id, user_id, cook, full, phone, address, dish, price, get, ing, has, vegan_ing, vegan_has, meat, min, cap) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      d.id, u.id, d.cook, d.full, phone, address, d.dish, d.price * 100, d.get, d.ing, d.has, d.veganIng ?? '', d.veganHas ?? '', d.meat ?? 0, d.min, d.cap);
   }
   person('Remy Sample', '970-555-0190', '3 Sample Court', 1);
   person('Kit Sample', '970-555-0191', '5 Sample Court', 1);

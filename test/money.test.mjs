@@ -112,7 +112,7 @@ test('a cook who changes the dish or the price gets a new menu: an old plate is 
   const ada = await withCard('Ada'), ben = await as('Ben'), had = dish(await ada.ok('town'), 'ben').menu;
   const change = async (name, price) => {
     await ben.ok('kitchen/drop', {});
-    await ben.ok('kitchen/dish', { dish: name, price, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', county: 'Delta', meat: false });
+    await ben.ok('kitchen/dish', { dish: name, price, get: 'One bowl', ing: 'Shrimp, cream (milk)', has: 'Contains shellfish and milk', meat: false });
     await ben.ok('kitchen/open', {});
   };
   await change('Shrimp bisque', 17);
@@ -135,7 +135,6 @@ test('dinner that never came is money back at midnight; a pickup left on the por
   const ada = await withCard('Ada'), linda = await as('Linda');
   const { order } = await ada.order({ linda: 1, ellen: 1 }, { way: 'pickup' });
   await until(desk, '2027-06-06', 17, 20);
-  for (const f of [160, 0, 0, 150]) await linda.ok('kitchen/step', { step: (await linda.ok('kitchen')).menu.steps, f });
   await linda.ok('kitchen/pack', { line: (await linda.ok('kitchen')).menu.orders.find(o => o.id === order).line });
   await until(desk, '2027-06-07', 9);
   const a = await books(), A = row(a, 'Ada');

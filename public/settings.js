@@ -3,6 +3,7 @@
 
 export const NAME = 'Grubonia';
 export const TZ = 'America/Denver';
+export const COUNTY = 'Delta'; // Paonia's county, which Colorado wants on every label
 
 export const NIGHT = {
   weekday: 0, nth: 1, // first Sunday of the month
@@ -15,7 +16,7 @@ export const NIGHT = {
   tripHours: 2,
 };
 
-export const MENU = { min: 20, minLow: 6, minHigh: 60, capHigh: 100, priceHigh: 60, holdF: 135 };
+export const MENU = { min: 20, minLow: 6, minHigh: 60, capHigh: 100, priceHigh: 60 };
 
 // If no cook reaches their minimum the night moves a month.
 // 'move': paid orders move with it, and neighbors can take the money back in one tap.
@@ -57,7 +58,7 @@ export const COPY = {
     lead: 'Want to be one? You’d be a charter member.',
     do: [['dish-pupusas', 'Pick your one dish'], ['thermometer', 'Take the food safety class, $50'], ['certificate', 'Register with Colorado'], ['pot', 'Cook one night']],
     getTitle: 'What you get',
-    get: [['coin-purse', 'Sold before you shop'], ['flyer', 'Your own page and posts'], ['grocery-bag', 'A shopping list'], ['clock', 'An hour-by-hour plan']],
+    get: [['coin-purse', 'Sold before you shop'], ['flyer', 'Your own page and posts'], ['certificate', 'Your papers, one at a time'], ['bike', 'A rider to deliver it']],
     money: 'Every dollar but the card fee is yours.',
     button: 'Start with my dish',
   },
@@ -72,6 +73,7 @@ export const COPY = {
     text: 'Every cook has taken a food safety course and is registered with Colorado. The state doesn’t inspect home kitchens, so each box tells you what’s in it, who made it and where to look them up.',
   },
   footer: 'Made in home kitchens. You pay each cook directly. Sample cooks and pretend money.',
+  pack: 'Hot food 135°F or hotter, cold food 41°F or colder. Your rider brings the labels. Stick one on each box.',
   // Ready-written posts. {dish} {price} {day} {short} {left} {need} {site} are filled in.
   posts: {
     selling: [
@@ -87,43 +89,27 @@ export const COPY = {
 };
 
 // The launch cooks. Made-up people, one dish each. Prices are whole dollars.
-// recipe: [item, amount for one plate, unit]. plan: [time, what, note]; {3} means three per plate.
-const HOLD = ['17:15', 'Check the heat', '135°F or hotter'];
-const PACK = ['17:20', 'Pack the boxes', 'Your rider brings the labels. Stick one on each box.'];
 export const DISHES = [
   { id: 'linda', cook: 'Linda', full: 'Linda Carver',
     dish: 'Green chile pork tamales', inPost: 'green chile pork tamales', short: 'Tamales', price: 15, min: 20, cap: 40, get: 'Three tamales', say: 'A Christmas Eve tradition.',
     ing: 'Pork, masa (corn, water, lime), roasted green chile, lard, garlic, cumin, salt', has: '', meat: 1,
-    sticker: 'dish-tamales', face: 'cook-linda', color: '#cdd3ff', ink: '#16302b', tilt: -5,
-    recipe: [['Pork shoulder', 0.4, 'lb'], ['Masa', 0.4, 'lb'], ['Roasted green chile', 0.15, 'lb'], ['Lard', 0.08, 'lb'], ['Corn husks', 4, ''], ['Garlic', 0.5, 'cloves'], ['Cumin and salt', 0, ''], ['Boxes', 1, '']],
-    plan: [['14:00', 'Braise the pork', 'Write down the temperature', 'temp'], ['15:30', 'Fill and fold', '{3} tamales, gloves on'], ['16:30', 'Steam', 'Both pots'], HOLD, PACK] },
+    sticker: 'dish-tamales', face: 'cook-linda', color: '#cdd3ff', ink: '#16302b', tilt: -5 },
   { id: 'ellen', cook: 'Ellen', full: 'Ellen Hart',
     dish: 'Colorado lamb gyros', short: 'Gyros', price: 18, min: 12, cap: 24, get: 'Two gyros', say: 'Learned over a summer in Greece.',
     ing: 'Lamb, pita (wheat, water, yeast, salt), yogurt (milk), tomato, onion, cucumber, garlic, dill, lemon', has: 'Contains wheat and milk', meat: 1,
-    sticker: 'dish-gyros', face: 'cook-ellen', color: '#23418c', ink: '#fff6e0', tilt: 4,
-    recipe: [['Lamb', 0.5, 'lb'], ['Pita', 2, ''], ['Yogurt', 0.2, 'lb'], ['Tomatoes', 0.5, ''], ['Onions', 0.25, ''], ['Cucumbers', 0.25, ''], ['Lemons', 0.25, ''], ['Garlic and dill', 0, ''], ['Boxes', 1, '']],
-    plan: [['14:00', 'Roast the lamb', 'Write down the temperature', 'temp'], ['15:30', 'Make the sauce', 'Keep it cold'], ['16:45', 'Warm the pita and fill', '{2} gyros, gloves on'], HOLD, PACK] },
+    sticker: 'dish-gyros', face: 'cook-ellen', color: '#23418c', ink: '#fff6e0', tilt: 4 },
   { id: 'nora', cook: 'Nora', full: 'Nora Whitlock',
     dish: 'Thai coconut curry', short: 'Curry', price: 16, min: 20, cap: 30, get: 'Curry and rice', say: 'From scratch, paste and all.',
     ing: 'Coconut milk, red pepper, green beans, Thai eggplant, bamboo shoots, Thai basil, lemongrass, ginger, garlic, chile, fish sauce, rice', has: 'Contains fish',
     veganIng: 'Coconut milk, red pepper, green beans, Thai eggplant, bamboo shoots, Thai basil, lemongrass, ginger, garlic, chile, soy sauce (soy), rice', veganHas: 'Contains soy',
-    sticker: 'dish-curry', face: 'cook-nora', color: '#bfe3d6', ink: '#16302b', tilt: -3,
-    recipe: [['Coconut milk', 0.5, 'cans'], ['Red peppers', 0.5, ''], ['Green beans', 0.1, 'lb'], ['Thai eggplant', 0.15, 'lb'], ['Bamboo shoots', 0.25, 'cans'], ['Jasmine rice', 0.2, 'lb'], ['Thai basil', 0.1, 'bunches'], ['Lemongrass, ginger, garlic, chile', 0, ''], ['Fish sauce, and soy sauce for the vegan pot', 0, ''], ['Boxes', 1, '']],
-    plan: [['14:30', 'Pound the paste', 'Gloves on for the chiles'], ['15:30', 'Simmer both pots', 'Fish sauce in one, soy in the other. Write down the temperature', 'temp'], ['16:30', 'Steam the rice', 'Lid on'], HOLD, PACK] },
+    sticker: 'dish-curry', face: 'cook-nora', color: '#bfe3d6', ink: '#16302b', tilt: -3 },
   { id: 'russ', cook: 'Russ', full: 'Russ Dalton',
     dish: 'Bean and cheese pupusas', inPost: 'bean and cheese pupusas', short: 'Pupusas', price: 14, min: 20, cap: 30, get: 'Three pupusas, slaw and salsa', say: 'Every Sunday, for thirty years.',
     ing: 'Masa (corn, water, lime), cheese (milk, salt, enzymes), red beans, cabbage, carrot, tomato, vinegar, oregano, salt', has: 'Contains milk',
-    sticker: 'dish-pupusas', face: 'cook-russ', color: '#b2371f', ink: '#fff6e0', tilt: 5,
-    recipe: [['Masa', 0.4, 'lb'], ['Cheese', 0.2, 'lb'], ['Red beans', 0.15, 'lb'], ['Cabbage', 0.1, 'heads'], ['Carrots', 0.25, ''], ['Tomatoes', 0.5, ''], ['Vinegar, oregano, salt', 0, ''], ['Boxes', 1, '']],
-    plan: [['14:00', 'Cook the beans', 'Write down the temperature', 'temp'], ['15:15', 'Slaw and salsa', 'Keep them cold'], ['16:00', 'Fill and griddle', '{3} pupusas, gloves on'], HOLD, PACK] },
+    sticker: 'dish-pupusas', face: 'cook-russ', color: '#b2371f', ink: '#fff6e0', tilt: 5 },
   { id: 'ben', cook: 'Ben', full: 'Ben Olsen',
     dish: 'Mushroom ramen', inPost: 'mushroom ramen', short: 'Ramen', price: 17, min: 20, cap: 30, get: 'One deep bowl', say: 'Broth on by sunrise.',
     ing: 'Noodles (wheat, water, salt), mushrooms, soy sauce (soy, wheat), scallion, sesame oil, ginger, garlic', has: 'Contains wheat, soy and sesame',
-    sticker: 'dish-ramen', face: 'cook-ben', color: '#f6c445', ink: '#16302b', tilt: -4,
-    recipe: [['Noodles', 0.35, 'lb'], ['Mushrooms', 0.35, 'lb'], ['Scallions', 0.25, 'bunches'], ['Soy sauce', 2, 'tbsp'], ['Sesame oil', 1, 'tsp'], ['Ginger and garlic', 0, ''], ['Bowls with lids', 1, '']],
-    plan: [['6:00', 'Broth on', 'Low and slow. Write down the temperature', 'temp'], ['15:30', 'Roast the mushrooms', 'Two trays'], ['16:45', 'Boil the noodles', '{1} bowls'], HOLD, PACK] },
+    sticker: 'dish-ramen', face: 'cook-ben', color: '#f6c445', ink: '#16302b', tilt: -4 },
 ];
-
-// The plan for a cook who brings their own dish.
-export const PLAN = [['14:00', 'Start cooking', 'Write down the temperature', 'temp'], ['16:00', 'Finish the dish', 'Gloves on, no bare hands'], HOLD, PACK];
 

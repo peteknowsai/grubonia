@@ -65,7 +65,7 @@ const view = () => {
 };
 
 let drawn = '', shown = '', shownAt = '', sent = '', told = '';
-const TABS = { papers: 'Papers', sell: 'Sell', cook: 'Cook', earned: 'Earned' };
+const TABS = { papers: 'Papers', sell: 'Sell', pack: 'Pack', earned: 'Earned' };
 const titleOf = () => {
   const { a, b } = place(), dish = a === 'dish' && S.town?.dishes.find(d => d.id === b)?.dish;
   if (a === 'kitchen' || a === 'see') return `${TABS[b || 'papers'] ?? 'Not found'}, ${a === 'see' ? 'a cook’s' : 'my'} kitchen, Grubonia`;
@@ -239,7 +239,6 @@ const DO = {
     try { await navigator.clipboard.writeText(cook.posts(k)[+d.i][1]); S.copied = d.share ? 'share' : +d.i; say('Copied'); } catch { S.oops = 'Couldn’t copy here. Press and hold the words instead.'; }
     draw();
   },
-  shop: (d, el) => act(() => ask('kitchen/shop', { item: +d.i, got: el.checked })),
   pack: (d, el) => act(() => ask('kitchen/pack', { line: +d.line, packed: el.checked })),
   handed: d => act(() => ask('kitchen/handed', { line: +d.line, undo: !!d.undo })),
   take: () => act(() => ask('ride/take', {})),
@@ -272,7 +271,6 @@ const FORMS = {
   class: f => paper('class', { day: f.day, covers: !!f.covers }),
   number: f => paper('number', f),
   spent: f => act(() => ask('kitchen/spent', f), 'spent'),
-  step: f => act(() => ask('kitchen/step', { step: S.data.menu.steps, f: f.f }), 'step'),
   clock: f => act(() => ask('desk/clock', { date: f.date, hour: +f.hour })),
 };
 const paper = (name, body) => act(async () => { S.open = name; await ask('kitchen/' + name, body); S.open = null; }, name);
