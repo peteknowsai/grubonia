@@ -101,14 +101,18 @@ const WALKS = {
     const refuse = (status, error) => r => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
     assert.equal(await wrongFirst(refuse(409, 'That one didn’t save.')), 2); await p.see('That one didn’t save.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 1);
     await p.locator('[data-do=pack]:not(:checked)').first().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
+    // Two quick ticks, then a scroll while they save: the page stays where they put it.
+    await p.route('**/api/kitchen/pack', async r => { await new Promise(ok => setTimeout(ok, 300)); await r.continue(); });
+    const twice = async () => { await p.evaluate(() => { scrollTo(0, 0); const b = document.querySelectorAll('[data-do=pack]'); b[0].focus(); b[0].click(); b[1].focus(); b[1].click(); scrollTo(0, 1e6); }); await p.waitForTimeout(1100); };
+    await twice(); assert.ok(await p.evaluate(() => scrollY + innerHeight > document.documentElement.scrollHeight - 120), 'still at the foot'); await twice(); await p.unroute('**/api/kitchen/pack'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
     // A tick made while another button is still saving isn't lost either.
     await p.goto('/kitchen/sell'); await p.route('**/api/kitchen/drop', async r => { await new Promise(ok => setTimeout(ok, 900)); await refuse(409, 'Not now.')(r); });
     await p.getByText('Can’t cook after all?').tap(); await p.locator('[data-do=drop]').tap(); await p.locator('.tabs a[href$=pack]').tap(); await p.see(/box(es)? to go\.$/); const saved = p.waitForResponse('**/api/kitchen/pack'); await p.locator('[data-do=pack]:not(:checked)').first().tap(); assert.equal((await saved).status(), 200);
     await p.unroute('**/api/kitchen/drop'); await p.reload(); await p.see(/box(es)? to go\.$/); assert.equal(await p.locator('[data-do=pack]:checked').count(), 3); await p.locator('[data-do=pack]:checked').last().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
     await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/);
-    // A tap fails after they've moved on: the next screen says it was that tap.
+    // A tap fails after they've moved on: even the home page says so.
     await p.route('**/api/kitchen/pack', async r => { await new Promise(ok => setTimeout(ok, 700)); await refuse(409, 'That one didn’t save.')(r); });
-    await p.locator('[data-do=pack]:checked').first().tap(); await p.locator('.tabs a[href$=sell]').tap(); await p.see('Your last tap didn’t save.'); await p.unroute('**/api/kitchen/pack'); await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/);
+    await p.locator('[data-do=pack]:checked').first().tap(); const told = p.waitForEvent('dialog'); await p.locator('header a, .head a, a[href="/"]').first().tap(); const d = await told; assert.equal(d.message(), 'Your last tap didn’t save. That one didn’t save.'); assert.equal(new URL(p.url()).pathname, '/'); await d.accept(); await p.unroute('**/api/kitchen/pack'); await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/);
     assert.equal(await wrongFirst(refuse(401, 'Sign in first.')), 1); assert.equal(new URL(p.url()).pathname, '/sign-in');
     const people = (await app.desk.ok('desk')).people, be = name => p.request.post('/api/desk/be', { headers: { origin: app.site }, data: { user: people.find(u => u.name.startsWith(name)).id } });
     await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/); assert.equal(await wrongFirst(async r => { await be('Ellen'); await r.continue(); }), 1, 'nothing is sent as the next person');

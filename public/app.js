@@ -152,9 +152,9 @@ addEventListener('popstate', () => { Object.assign(S, { q: 1, oops: '', copied: 
 
 let submitted = '';
 /** Runs one action at a time, shows what went wrong, and refreshes. */
-async function act(job, form = '') {
+async function act(job, form = '', y = scrollY) {
   if (S.busy) return;
-  const at = location.pathname, key = keyOf(document.activeElement), y = scrollY;
+  const at = location.pathname, key = keyOf(document.activeElement);
   let wrong = '';
   const from = submitted, plate = ordering() && holds(S.cart); submitted = '';
   S.busy = true; S.oops = ''; draw();
@@ -177,15 +177,15 @@ async function act(job, form = '') {
 /** For lists people tap down quickly: each tap waits its turn, so none is dropped while the last one saves. */
 let turn = Promise.resolve(), waiting = 0;
 function inTurn(job) {
-  const who = S.town?.me?.id, at = location.pathname, behind = waiting++ > 0;
+  const who = S.town?.me?.id, at = location.pathname, y = scrollY, behind = waiting++ > 0;
   turn = turn.catch(() => {}).then(async () => {
     try {
       while (S.busy) await new Promise(ok => setTimeout(ok, 50)); // another button's still saving
       // Signed out, or someone else signed in, since the tap: it isn't theirs to finish.
       if (place().a === 'sign-in' || S.town?.me?.id !== who) return;
       const words = behind ? S.oops : '', here = location.pathname;
-      // On another screen by now? A tap that didn't save still says so, and says it was that tap.
-      await act(() => job().catch(e => { if (location.pathname !== at) e.message = `Your last tap didn’t save. ${e.message}`; throw e; }));
+      // On another screen by now? Not every screen has a place for this, and a refund that failed has to be seen.
+      await act(() => job().catch(e => { if (location.pathname === at) throw e; alert(`Your last tap didn’t save. ${e.message}`); if (e.status === 401) throw e; }), '', y);
       // The next one saving doesn't hide that.
       if (words && !S.oops && location.pathname === here && S.town?.me?.id === who) notice(words);
     } finally { waiting--; }
