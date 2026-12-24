@@ -193,7 +193,7 @@ const WALKS = {
     assert.deepEqual([await paid('Ada'), await paid('Paige')], [7800, had]); await p.unroute('**/api/order'); await p.be('Ada', '/');
     // The other tab adds gyros while this one's refresh is slow. The button still says $15, so it can't charge $33.
     await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
-    await p.route('**/api/town', async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue(); });
+    await p.route('**/api/town', async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue().catch(() => {}); /* the page may have moved on */ });
     await q.goto('/dish/ellen'); await q.locator('[data-do=add]').click(); await q.waitForURL('**/plate'); await press().catch(() => {}); await p.see('Your plate changed in another tab.'); assert.equal(await paid('Ada'), 7800);
     await p.unroute('**/api/town'); for (const k of ['linda', 'ellen']) await p.locator(`[data-do=count][data-key=${k}][data-n="-1"]`).tap();
     // On the pay page, a dish swapped out and added again elsewhere sends you back to look.
