@@ -154,7 +154,7 @@ let submitted = '';
 /** Runs one action at a time, shows what went wrong, and refreshes. */
 async function act(job, form = '') {
   if (S.busy) return;
-  const at = location.pathname, key = keyOf(document.activeElement);
+  const at = location.pathname, key = keyOf(document.activeElement), y = scrollY;
   let wrong = '';
   const from = submitted, plate = ordering() && holds(S.cart); submitted = '';
   S.busy = true; S.oops = ''; draw();
@@ -169,6 +169,8 @@ async function act(job, form = '') {
   const bad = wrong && $(`#view [data-form="${from}"] [name="${wrong}"]`);
   if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'oops'); bad.focus({ preventScroll: true }); }
   else if (S.oops || document.activeElement === document.body) refocus(key);
+  // A stop that moved in the list takes the keyboard with it, so keep it in sight. Not if they've scrolled on.
+  if (key && y === scrollY && document.activeElement === $(`#view ${key}`)) document.activeElement.scrollIntoView({ block: 'nearest' });
   if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
 }
 
@@ -180,10 +182,11 @@ function inTurn(job) {
     try {
       // Signed out, or someone else signed in, since the tap: it isn't theirs to finish.
       if (place().a === 'sign-in' || S.town?.me?.id !== who) return;
-      const words = behind ? S.oops : '';
-      await act(job);
-      // An earlier tap that didn't save still says so, on the screen it was for.
-      if (words && !S.oops && location.pathname === at && S.town?.me?.id === who) notice(words);
+      const words = behind ? S.oops : '', here = location.pathname;
+      // On another screen by now? A tap that didn't save still says so, and says it was that tap.
+      await act(() => job().catch(e => { if (location.pathname !== at) e.message = `Your last tap didn’t save. ${e.message}`; throw e; }));
+      // The next one saving doesn't hide that.
+      if (words && !S.oops && location.pathname === here && S.town?.me?.id === who) notice(words);
     } finally { waiting--; }
   });
 }
@@ -259,7 +262,7 @@ const DO = {
   take: () => act(() => ask('ride/take', {})),
   got: d => inTurn(() => ask('ride/got', { cook: d.cook })),
   done: d => inTurn(() => ask('ride/done', { order: +d.order, undo: !!d.undo })),
-  missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && inTurn(() => ask('ride/missed', { order: +d.order, what: d.what })),
+  missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && inTurn(() => ask('ride/missed', { order: +d.order, lines: d.lines })),
   print: () => print(),
   clock: () => act(() => ask('desk/clock', { to: 'next' })),
   scene: d => act(async () => { await ask('desk/start', { scene: d.scene }); S.cart = freshCart(); saveCart(); }),

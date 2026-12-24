@@ -101,6 +101,9 @@ const WALKS = {
     const refuse = (status, error) => r => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
     assert.equal(await wrongFirst(refuse(409, 'That one didn’t save.')), 2); await p.see('That one didn’t save.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 1);
     await p.locator('[data-do=pack]:not(:checked)').first().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
+    // A tap fails after they've moved on: the next screen says it was that tap.
+    await p.route('**/api/kitchen/pack', async r => { await new Promise(ok => setTimeout(ok, 700)); await refuse(409, 'That one didn’t save.')(r); });
+    await p.locator('[data-do=pack]:checked').first().tap(); await p.locator('.tabs a[href$=sell]').tap(); await p.see('Your last tap didn’t save.'); await p.unroute('**/api/kitchen/pack'); await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/);
     assert.equal(await wrongFirst(refuse(401, 'Sign in first.')), 1); assert.equal(new URL(p.url()).pathname, '/sign-in');
     const people = (await app.desk.ok('desk')).people, be = name => p.request.post('/api/desk/be', { headers: { origin: app.site }, data: { user: people.find(u => u.name.startsWith(name)).id } });
     await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/); assert.equal(await wrongFirst(async r => { await be('Ellen'); await r.continue(); }), 1, 'nothing is sent as the next person');
@@ -115,6 +118,9 @@ const WALKS = {
     const last = await one.count(); assert.ok(last);
     const gave = r.locator('[data-do=missed]'), had = await gave.count(); let asks; assert.ok(had);
     r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.last().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Otis the money back for 2 × tamales?');
+    // Undo moves a stop back up the list, and the keyboard's button stays in sight.
+    await r.setViewportSize({ width: 390, height: 400 }); const back = r.locator('[data-undo]').last(); await back.focus(); const stop = await back.getAttribute('data-order'); await r.keyboard.press('Enter'); await r.waitForFunction(o => document.activeElement.matches(`[data-do=done][data-order="${o}"]:not([data-undo])`), stop); await r.waitForTimeout(200);
+    assert.ok(await r.evaluate(() => { const b = document.activeElement.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'in sight'); await r.keyboard.press('Enter'); await r.waitForFunction(o => document.querySelector(`[data-undo][data-order="${o}"]`), stop); await r.setViewportSize(PHONE.viewport);
     // Money back pressed while a hand-over is still saving: both happen.
     await r.route('**/api/ride/done', async q => { await new Promise(ok => setTimeout(ok, 400)); await q.continue(); });
     r.once('dialog', d => d.accept()); await r.evaluate(() => { document.querySelector('[data-do=done]:not([data-undo])').click(); [...document.querySelectorAll('[data-do=missed]')].at(-1).click(); });

@@ -127,7 +127,7 @@ test('two hours is a goal: dinner can still be handed over after it, and the rid
   assert.ok((await remy.ok('ride')).drops.find(d => d.id === a.id).done, 'four hours on is still dinner');
   assert.equal((await remy.raw('ride/missed', { order: a.id })).status, 409, 'not once it’s handed over');
   assert.equal(await back(), none, 'the clock alone gives nothing back');
-  await remy.ok('ride/missed', { order: b.id, what: b.aboard });
+  await remy.ok('ride/missed', { order: b.id, lines: b.lines });
   const one = await back();
   assert.ok(one > none);
   // The rider forgets to tap for the rest. Those were on the bike, so the cook keeps those sales.
@@ -147,9 +147,9 @@ test('one dish waiting on a slow kitchen: the rider can give up on one and still
   await pack(linda); await remy.ok('ride/got', { cook: 'linda' });
   assert.equal((await remy.raw('ride/done', { order })).status, 409, 'not with a dish still in a kitchen');
   // They agree to give back the tamales just as the gyros come aboard: nothing goes back until they look again.
-  const { aboard } = (await remy.ok('ride')).drops.find(d => d.id === order);
+  const { lines } = (await remy.ok('ride')).drops.find(d => d.id === order);
   await pack(ellen); await remy.ok('ride/got', { cook: 'ellen' });
-  assert.equal((await remy.raw('ride/missed', { order, what: aboard })).status, 409, 'not a dish they didn’t agree to');
+  assert.equal((await remy.raw('ride/missed', { order, lines })).status, 409, 'not a dish they didn’t agree to');
   assert.equal((await desk.ok('desk')).audit.neighbors.find(n => n.name === 'Ada Sample').back, 0);
 });
 
@@ -161,8 +161,11 @@ test('money back for one dish leaves the other to be brought', async () => {
   await remy.ok('ride/take', {}); await until(desk, '2027-06-06', 17);
   const pack = async cook => { const k = (await cook.ok('kitchen')).menu; for (const o of k.orders) await cook.ok('kitchen/pack', { line: o.line }); };
   await pack(linda); await remy.ok('ride/got', { cook: 'linda' });
-  await remy.ok('ride/missed', { order, what: (await remy.ok('ride')).drops.find(d => d.id === order).aboard });
-  await pack(ellen); await remy.ok('ride/got', { cook: 'ellen' }); await remy.ok('ride/done', { order });
+  const { lines } = (await remy.ok('ride')).drops.find(d => d.id === order);
+  await remy.ok('ride/missed', { order, lines });
+  await pack(ellen); await remy.ok('ride/got', { cook: 'ellen' });
+  assert.equal((await remy.raw('ride/missed', { order, lines })).status, 409, 'the same press again gives nothing more back');
+  await remy.ok('ride/done', { order });
   const { audit } = await desk.ok('desk'), a = audit.neighbors.find(n => n.name === 'Ada Sample');
   assert.ok(audit.ok); assert.deepEqual([a.charged, a.back], [3300, 1500]);
 });
