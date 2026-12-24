@@ -35,7 +35,7 @@ export class Person {
   /** Like raw, but anything other than success is a test failure. */
   async ok(path, body) { const r = await this.raw(path, body); if (r.status !== 200) throw new Error(`${path}: ${r.status} ${r.error}`); return r; }
   async be(name) { const d = await this.ok('desk'), u = d.people.find(p => p.name.startsWith(name)); if (!u) throw new Error('Nobody called ' + name); await this.ok('desk/be', { user: u.id }); return this; }
-  /** Orders like the screen does. items: { lupe: 2, 'noi:vegan': 1 } */
+  /** Orders like the screen does. items: { linda: 2, 'nora:vegan': 1 } */
   async order(items, more = {}) {
     const { town } = await this.ok('town'), list = Object.entries(items).map(([k, qty]) => { const [cook, style = 'classic'] = k.split(':'); return { cook, menu: town.dishes.find(d => d.id === cook)?.menu ?? 1, style, qty }; });
     const total = list.reduce((a, i) => a + i.qty * (town.dishes.find(d => d.id === i.cook)?.price ?? 1), 0);

@@ -101,14 +101,14 @@ ${!tour && b.final && spent(S, k)}<p class="small soft">A first payout can take 
     k.canOpen && !k.missing.length && html`<button class="btn" data-do="open">Cook again ${k.opensFor}</button>`];
 }
 
-/** Lupe's kitchen, for cooks looking around. Made up from settings.js: nothing here comes from a real kitchen. */
+/** Linda's kitchen, for cooks looking around. Made up from settings.js: nothing here comes from a real kitchen. */
 export function tour(tab) {
   const d = DISHES[0], sold = 26, stage = tab === 'cook' || tab === 'earned';
   const n = { date: '2027-06-06', day: 'Sunday, June 6', checkDay: 'Sunday, May 30', closed: stage, moved: null };
   const got = sold * d.price * 100, fees = 1354, groceries = 10400;
   return {
     cook: { ...d, county: 'Delta', phone: '970-555-0199', price: d.price * 100, reg_number: 'SAMPLE-0000', class_on: '2027-02-11', applied: 1 }, missing: [], night: n, canOpen: false, links: {},
-    menu: { status: 'on', min: d.min, cap: d.cap, price: d.price * 100, sold, taken: sold, steps: 0, tonight: true, temps: [], list: [], orders: [['Priya', 4], ['Sam', 2], ['June', 2]].map(([name, qty], id) => ({ id, name, qty, way: 'bike', slot: '6:00' })),
+    menu: { status: 'on', min: d.min, cap: d.cap, price: d.price * 100, sold, taken: sold, steps: 0, tonight: true, temps: [], list: [], orders: [['Paige', 4], ['Sam', 2], ['June', 2]].map(([name, qty], id) => ({ id, name, qty, way: 'bike', slot: '6:00' })),
       plan: d.plan.map(([time, what, note]) => ({ time, what, note: note.replace(/\{(\d)\}/, (_, x) => sold * x) })) },
     money: { got, back: 0, fees, spent: groceries, kept: got - fees - groceries, plates: sold, day: n.day, final: true },
   };

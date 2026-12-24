@@ -115,9 +115,9 @@ test('Stripe adapter: money isn’t called returned until Stripe says it is', as
   await assert.rejects(stuck.pay.undo(paid), /not let go/);
 });
 test('Stripe adapter: a cook who comes back gets the account they started, not a second one', async () => {
-  const a = fakeStripe(), first = await a.pay.openAccount('lupe', 'Lupe Archuleta', 'http://localhost/kitchen/papers');
+  const a = fakeStripe(), first = await a.pay.openAccount('linda', 'Linda Carver', 'http://localhost/kitchen/papers');
   assert.equal(first.account, 'acct_new');
-  const again = await a.pay.openAccount('lupe', 'Lupe Archuleta', 'http://localhost/kitchen/papers', 'acct_new');
+  const again = await a.pay.openAccount('linda', 'Linda Carver', 'http://localhost/kitchen/papers', 'acct_new');
   assert.equal(again.account, 'acct_new');
   assert.equal(a.sent.filter(s => s.key === 'POST /v2/core/accounts').length, 1);
 });

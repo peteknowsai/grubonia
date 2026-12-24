@@ -40,11 +40,11 @@ const WALKS = {
     await p.goto('/'); await p.see('A taste of your town.'); await p.snap('01-home-390');
     await p.tap('.nextstep'); await p.see('Cooks go live at 20 plates.');
     await p.goto('/plate'); await p.see('Drag dinner here'); await p.snap('02-plate-empty-390');
-    await p.goto('/dish/noi'); await p.getByRole('button', { name: 'Vegan' }).tap(); await p.see('Contains soy.'); await p.snap('03-dish-vegan-390');
+    await p.goto('/dish/nora'); await p.getByRole('button', { name: 'Vegan' }).tap(); await p.see('Contains soy.'); await p.snap('03-dish-vegan-390');
     await p.goto('/dish/ben'); await p.snap('04-dish-390'); await p.getByRole('button', { name: 'Add, $17' }).tap(); await p.waitForURL('**/plate');
     p.snapDrag = async () => { assert.ok(await p.locator('.ghost').isVisible()); await p.screenshot({ path: `${out}/05-dragging-390.png` }); };
-    await touchDrag(p, '[data-drag=lupe]', '#plate'); await p.see('Pay $32'); await p.snap('06-plate-390');
-    p.snapDrag = null; await touchDrag(p, '[data-drag=eleni]', '.item >> nth=0'); await p.waitForTimeout(500); await p.see('Pay $32'); // dropped off the plate: not added
+    await touchDrag(p, '[data-drag=linda]', '#plate'); await p.see('Pay $32'); await p.snap('06-plate-390');
+    p.snapDrag = null; await touchDrag(p, '[data-drag=ellen]', '.item >> nth=0'); await p.waitForTimeout(500); await p.see('Pay $32'); // dropped off the plate: not added
     await p.tap('[data-do=pay]'); await p.see('Where’s dinner going?');
     await p.fill('[name=name]', 'Vera Sample'); await p.fill('[name=address]', '140 Sample Street'); await p.fill('[name=phone]', '303-222-0150'); await p.fill('[name=password]', 'sample-dinner');
     await p.tap('.dock button'); await p.locator('.oops').getByText('Use a made-up 555-01 number').waitFor(); assert.equal(await p.inputValue('[name=address]'), '140 Sample Street', 'the form keeps what was typed');
@@ -56,7 +56,7 @@ const WALKS = {
     await p.snap('10-one-week-390');
     await next(app.desk); await p.see('Ben’s not cooking this month.'); await p.snap('11-alert-390');
     await p.goto('/'); await p.see('Ben’s not cooking. You choose.'); await p.tap('.dock a');
-    await p.tap('.swap [data-cook=eleni]'); await p.see('Gyros it is. $1 more, paid to Eleni.'); await p.snap('12-swapped-390');
+    await p.tap('.swap [data-cook=ellen]'); await p.see('Gyros it is. $1 more, paid to Ellen.'); await p.snap('12-swapped-390');
     await until(app.desk, '2027-06-04', 21); await p.see('Orders are closed.'); await p.snap('13-closed-390');
     await p.goto('/plate'); await p.see('Orders are closed.'); await p.snap('14-plate-closed-390');
     await p.goto('/nope'); await p.see('Nothing on this plate.'); await p.snap('15-lost-390');
@@ -65,7 +65,7 @@ const WALKS = {
   async 'a new cook gets legal and opens'(app) {
     const p = await browser(app, PHONE);
     await p.goto('/cooks'); await p.fill('[name=dish]', 'Peach <b>cobbler</b>'); await p.fill('[name=name]', 'Opal Sample'); await p.getByRole('button', { name: 'Cook if you sell: fewer' }).tap(); await p.snap('20-cooks-390');
-    await p.getByText('See Lupe’s kitchen').tap(); await p.see('All set to sell.'); await p.snap('21-tour-papers-390'); await p.goBack(); await p.see('What do people'); assert.equal(await p.inputValue('[name=dish]'), 'Peach <b>cobbler</b>');
+    await p.getByText('See Linda’s kitchen').tap(); await p.see('All set to sell.'); await p.snap('21-tour-papers-390'); await p.goBack(); await p.see('What do people'); assert.equal(await p.inputValue('[name=dish]'), 'Peach <b>cobbler</b>');
     await p.tap('.dock button'); await p.see('Where do you cook'); await p.fill('[name=address]', '77 Sample Lane'); await p.fill('[name=phone]', '720-555-0177'); await p.fill('[name=password]', 'sample-dinner'); await p.snap('22-cooks-you-390');
     await p.tap('.dock button'); await p.see('Let’s get you set.'); assert.equal(await p.locator('#view b b').count(), 0, 'typed HTML stays text'); await p.snap('23-papers-start-390');
     await p.fill('[name=dish]', 'Peach cobbler'); await p.fill('[name=price]', '12'); await p.fill('[name=get]', 'One big square'); await p.fill('[name=ing]', 'Peaches, flour (wheat), butter (milk), bacon, sugar, salt'); await p.fill('[name=has]', 'Contains wheat and milk'); await p.fill('[name=county]', 'Delta'); await p.getByText('It has meat').tap(); await p.getByRole('button', { name: 'Save' }).tap();
@@ -82,27 +82,27 @@ const WALKS = {
 
   async 'cooks and the rider through the weekend'(app) {
     const p = await browser(app, PHONE), r = await browser(app, PHONE);
-    await next(app.desk); await p.be('Noi', '/kitchen/sell'); await p.see('1 short.'); await p.snap('30-sell-short-390'); await p.getByRole('button', { name: 'Cook anyway' }).tap(); await p.see('You’re cooking!');
+    await next(app.desk); await p.be('Nora', '/kitchen/sell'); await p.see('1 short.'); await p.snap('30-sell-short-390'); await p.getByRole('button', { name: 'Cook anyway' }).tap(); await p.see('You’re cooking!');
     await p.be('Ben', '/kitchen/sell'); await p.getByRole('button', { name: 'Let them swap' }).tap(); await p.see('Not this month.'); await p.snap('31-sell-not-this-month-390');
-    await p.be('Lupe', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/cook'); await p.see('Your list is ready Friday night.');
+    await p.be('Linda', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/cook'); await p.see('Your list is ready Friday night.');
     await r.be('Remy'); await r.see('Ride Sunday'); await r.snap('33-ride-offer-390'); await r.getByRole('button', { name: 'I’ll ride' }).tap(); await r.see('You’re riding.');
     await until(app.desk, '2027-06-05', 9);
     await p.goto('/kitchen/cook'); await p.see('Shop for 26 plates.'); await p.getByText('Masa').tap(); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.waitForFunction(() => document.querySelector('[name=dollars]').defaultValue === '104'); await p.snap('34-shopping-390');
     await r.goto('/ride'); await r.see('Kitchens'); await r.snap('35-ride-saturday-390'); await r.getByText('26 labels').tap(); await r.see('26 boxes'); assert.equal(await r.locator('.sheet .label').count(), 26); await r.snap('36-labels-390');
-    await r.pdf({ path: `${out}/labels-lupe.pdf`, format: 'Letter' }).catch(() => {});
+    await r.pdf({ path: `${out}/labels-linda.pdf`, format: 'Letter' }).catch(() => {});
     await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Braise the pork'); await p.snap('37-cook-390');
     await p.fill('[name=f]', '195'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('78 tamales, gloves on'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Both pots'); await p.getByRole('button', { name: 'Done' }).tap();
     await p.see('135°F or hotter'); await p.fill('[name=f]', '128'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Keep it on the heat.'); await p.snap('38-too-cool-390');
     await p.fill('[name=f]', '162'); await p.getByRole('button', { name: 'Done' }).tap(); await p.see('Pack the boxes.'); await p.snap('39-pack-390');
     for (const box of await p.locator('[data-do=pack]').all()) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-line="${o}"]`)?.checked, await box.getAttribute('data-line')); }
     await p.see('Bags are ready.'); await p.snap('40-bags-390');
-    await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Lupe/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
+    await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Linda/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
     while (await p.locator('[data-do=handed]:not([data-undo])').count()) { const n = await p.locator('[data-do=handed]:not([data-undo])').count(); await p.locator('[data-do=handed]:not([data-undo])').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]:not([data-undo])').length < n, n); }
     const one = r.locator('[data-do=done]:not([data-undo])'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, n); }
     await until(app.desk, '2027-06-06', 20, 30); await r.reload(); await r.see('Aim for'); await r.snap('41b-ride-past-goal-390'); // past the goal, nothing's blocked
     const last = await one.count(); assert.ok(last); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, last);
     const gave = r.locator('[data-do=missed]'), had = await gave.count(); let asks; assert.ok(had);
-    r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.first().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Priya the money back for 2 × tamales?');
+    r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.first().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Paige the money back for 2 × tamales?');
     r.once('dialog', d => d.accept()); await gave.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=missed]').length < n, had);
     await p.goto('/kitchen/earned'); await p.see('You kept'); await p.snap('42-earned-390');
     await until(app.desk, '2027-06-07', 9); await p.goto('/kitchen/earned'); await p.getByRole('button', { name: 'Cook again July 4' }).tap(); await p.see('20 short.');
@@ -112,8 +112,8 @@ const WALKS = {
   async 'a desktop, by mouse and by keyboard'(app) {
     const p = await browser(app, DESK);
     await p.goto('/'); await p.snap('50-home-1280');
-    await p.goto('/plate'); await p.dragAndDrop('[data-drag=marisol]', '#plate', { steps: 8 }).catch(async () => {}); 
-    if (!await p.getByText('Pay $14').count()) { const a = await p.locator('[data-drag=marisol]').boundingBox(), b = await p.locator('#plate').boundingBox(); await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 150, b.y + 150, { steps: 8 }); await p.mouse.up(); }
+    await p.goto('/plate'); await p.dragAndDrop('[data-drag=russ]', '#plate', { steps: 8 }).catch(async () => {}); 
+    if (!await p.getByText('Pay $14').count()) { const a = await p.locator('[data-drag=russ]').boundingBox(), b = await p.locator('#plate').boundingBox(); await p.mouse.move(a.x + 20, a.y + 20); await p.mouse.down(); await p.mouse.move(b.x + 150, b.y + 150, { steps: 8 }); await p.mouse.up(); }
     await p.see('Pay $14'); await p.snap('51-plate-1280');
     // From here on, only the keyboard.
     const tabTo = async words => { for (let i = 0; i < 60; i++) { await p.keyboard.press('Tab'); if (await p.evaluate(w => { const e = document.activeElement; return (e.getAttribute('aria-label') || e.textContent || '').includes(w); }, words)) return; } throw new Error('can’t reach ' + words); };
@@ -122,19 +122,19 @@ const WALKS = {
     await p.keyboard.press('Tab');
     for (const words of ['Vic Sample', '150 Sample Street', '719-555-0151', 'sample-dinner']) { await p.evaluate(() => 0); await p.focus(`[name=${['name', 'address', 'phone', 'password'][['Vic Sample', '150 Sample Street', '719-555-0151', 'sample-dinner'].indexOf(words)]}]`); await p.keyboard.type(words); }
     await p.snap('52-pay-1280'); await p.keyboard.press('Enter'); await p.see('You’re in!'); await p.snap('53-in-1280');
-    await p.be('Lupe', '/kitchen/sell'); await p.snap('54-sell-1280'); await p.goto('/desk'); await p.see('Every dollar adds up.'); await p.snap('55-desk-1280');
+    await p.be('Linda', '/kitchen/sell'); await p.snap('54-sell-1280'); await p.goto('/desk'); await p.see('Every dollar adds up.'); await p.snap('55-desk-1280');
     await p.emulateMedia({ colorScheme: 'dark' }); await p.goto('/'); await p.snap('56-home-dark-1280');
   },
 
   async 'a slow month, a sold-out dish and signing in'(app) {
     const p = await browser(app, PHONE), d = app.desk;
-    const buyer = await app.person().be('Ada'); await buyer.ok('me', { card: 'pm_card_visa' }); await buyer.order({ marisol: 6 });
-    await p.goto('/dish/marisol'); await p.see('Sold out'); await p.snap('60-sold-out-390');
+    const buyer = await app.person().be('Ada'); await buyer.ok('me', { card: 'pm_card_visa' }); await buyer.order({ russ: 6 });
+    await p.goto('/dish/russ'); await p.see('Sold out'); await p.snap('60-sold-out-390');
     await p.goto('/track'); await p.see('Good to see you.'); await p.fill('[name=phone]', '970-555-0100'); await p.fill('[name=password]', 'not-the-one'); await p.tap('.dock button'); await p.see('don’t match'); await p.snap('61-sign-in-390');
     await p.fill('[name=password]', 'sample-dinner'); await p.tap('.dock button'); await p.see('You’re in!');
-    await d.ok('desk/start', { scene: 'quiet' }); await p.be('Priya', '/track'); await p.see('You’re in!'); await next(d); await p.see('Dinner moved to July 4.'); await p.snap('62-moved-390');
+    await d.ok('desk/start', { scene: 'quiet' }); await p.be('Paige', '/track'); await p.see('You’re in!'); await next(d); await p.see('Dinner moved to July 4.'); await p.snap('62-moved-390');
     await p.getByRole('button', { name: 'Money back' }).tap(); await p.see('Your money’s back.'); await p.snap('63-money-back-390');
-    await p.be('Lupe', '/kitchen/sell'); await p.see('Dinner moved to July 4.'); await p.snap('64-sell-moved-390');
+    await p.be('Linda', '/kitchen/sell'); await p.see('Dinner moved to July 4.'); await p.snap('64-sell-moved-390');
     await d.ok('desk/start', { scene: 'papers' }); await p.goto('/'); await p.see('menu is open for cooks.'); await p.snap('65-home-empty-390');
   },
 
@@ -147,7 +147,7 @@ const WALKS = {
     assert.ok(!(await app.desk.ok('desk')).audit.neighbors.some(n => n.name === 'Ada Sample'), 'nothing charged');
     await p.goto('/dish/ben'); await p.locator('[data-do=add]').tap(); await p.locator('.dock .btn', { hasText: 'Pay $59' }).waitFor(); await p.reload(); await p.locator('.dock .btn', { hasText: 'Pay $59' }).waitFor();
     // A wrong date is pointed out in the right box.
-    await p.be('Lupe', '/kitchen/papers'); await p.locator('summary', { hasText: 'Colorado registration' }).tap(); await p.fill('[data-form=number] [name=day]', '2025-01-05'); await p.locator('[data-form=number] .btn', { hasText: 'Save' }).tap(); await p.see('runs out before dinner');
+    await p.be('Linda', '/kitchen/papers'); await p.locator('summary', { hasText: 'Colorado registration' }).tap(); await p.fill('[data-form=number] [name=day]', '2025-01-05'); await p.locator('[data-form=number] .btn', { hasText: 'Save' }).tap(); await p.see('runs out before dinner');
     assert.deepEqual(await p.evaluate(() => [document.activeElement.name, document.activeElement.closest('form').dataset.form, document.activeElement.getAttribute('aria-invalid')]), ['day', 'number', 'true']);
     // Somebody else signs in on another tab: the rider's addresses leave this one.
     await p.be('Remy', '/ride'); await p.getByRole('button', { name: 'I’ll ride' }).tap(); await until(app.desk, '2027-06-05', 9); await p.goto('/ride'); await p.see('101 Sample Street');
@@ -158,34 +158,34 @@ const WALKS = {
     const paid = async name => (await app.desk.ok('desk')).audit.neighbors.find(n => n.name.startsWith(name))?.charged ?? 0, press = () => p.locator('.dock .btn').tap();
     const nobody = async () => { for (const t of [p, q]) { const out = t.getByRole('button', { name: /Sign out/ }), signIn = t.getByRole('link', { name: 'Sign in' }); await t.goto('/'); await out.or(signIn).first().waitFor(); if (await out.count()) { await out.click(); await signIn.waitFor(); } } };
     // The answer to Pay is cut off after the money moved. It's found, not paid again.
-    await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay');
+    await p.be('Ada', '/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay');
     let cuts = 1;
     await p.route('**/api/order', async r => { const a = await r.fetch(); await (cuts-- > 0 ? r.fulfill({ response: a, body: '{"order":' }) : r.fulfill({ response: a })); });
     await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), 1500);
     // Cut off twice: it says so, and pressing Pay again finds it.
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 2;
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 2;
     await press(); await p.see('We lost the connection. Press Pay again.'); await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), 3000);
     // Cut off twice, then the plate changes: the first plate is explained and the new one isn't lost.
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 2;
-    await press(); await p.see('We lost the connection.'); await p.goto('/plate'); await p.locator('[data-do=count][data-n="-1"]').tap(); await p.locator('[data-do=plus][data-key=eleni]').tap();
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 2;
+    await press(); await p.see('We lost the connection.'); await p.goto('/plate'); await p.locator('[data-do=count][data-n="-1"]').tap(); await p.locator('[data-do=plus][data-key=ellen]').tap();
     await press(); await p.see('Your last try went through after all'); assert.equal(await paid('Ada'), 4500);
     await press(); await p.see('You’re in!'); assert.equal(await paid('Ada'), 6300);
     await p.unroute('**/api/order');
-    // Priya signs in elsewhere before Ada's answer comes back cut off. Asking again is still asking for Ada.
-    const pat = (await app.desk.ok('desk')).people.find(u => u.name.startsWith('Priya')), had = await paid('Priya'), signIn = async u => { await q.goto('/sign-in'); await q.fill('[name=phone]', u.phone); await q.fill('[name=password]', 'sample-dinner'); await q.locator('.dock .btn').click(); await q.waitForURL(u => u.pathname === '/'); };
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 1;
+    // Paige signs in elsewhere before Ada's answer comes back cut off. Asking again is still asking for Ada.
+    const pat = (await app.desk.ok('desk')).people.find(u => u.name.startsWith('Paige')), had = await paid('Paige'), signIn = async u => { await q.goto('/sign-in'); await q.fill('[name=phone]', u.phone); await q.fill('[name=password]', 'sample-dinner'); await q.locator('.dock .btn').click(); await q.waitForURL(u => u.pathname === '/'); };
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); cuts = 1;
     await p.route('**/api/order', async r => { if (cuts-- > 0) { const a = await r.fetch(); await signIn(pat); await r.fulfill({ response: a, body: '{"order":' }); } else await r.continue(); });
     await press(); await p.waitForFunction(() => !document.body.textContent.includes('Paying…')); await p.waitForTimeout(500);
-    assert.deepEqual([await paid('Ada'), await paid('Priya')], [7800, had]); await p.unroute('**/api/order'); await p.be('Ada', '/');
+    assert.deepEqual([await paid('Ada'), await paid('Paige')], [7800, had]); await p.unroute('**/api/order'); await p.be('Ada', '/');
     // The other tab adds gyros while this one's refresh is slow. The button still says $15, so it can't charge $33.
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
     await p.route('**/api/town', async r => { await new Promise(ok => setTimeout(ok, 1500)); await r.continue(); });
-    await q.goto('/dish/eleni'); await q.locator('[data-do=add]').click(); await q.waitForURL('**/plate'); await press().catch(() => {}); await p.see('Your plate changed in another tab.'); assert.equal(await paid('Ada'), 7800);
-    await p.unroute('**/api/town'); for (const k of ['lupe', 'eleni']) await p.locator(`[data-do=count][data-key=${k}][data-n="-1"]`).tap();
+    await q.goto('/dish/ellen'); await q.locator('[data-do=add]').click(); await q.waitForURL('**/plate'); await press().catch(() => {}); await p.see('Your plate changed in another tab.'); assert.equal(await paid('Ada'), 7800);
+    await p.unroute('**/api/town'); for (const k of ['linda', 'ellen']) await p.locator(`[data-do=count][data-key=${k}][data-n="-1"]`).tap();
     // On the pay page, a dish swapped out and added again elsewhere sends you back to look.
-    await p.goto('/dish/marisol'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Pupusas');
-    await q.goto('/dish/noi'); await q.locator('[data-do=add]').click(); await p.see('Your plate changed in another tab.'); await p.see('Curry'); assert.equal(new URL(p.url()).pathname, '/plate');
-    for (const k of ['marisol', 'noi']) await p.locator(`[data-do=count][data-key=${k}][data-n="-1"]`).tap();
+    await p.goto('/dish/russ'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Pupusas');
+    await q.goto('/dish/nora'); await q.locator('[data-do=add]').click(); await p.see('Your plate changed in another tab.'); await p.see('Curry'); assert.equal(new URL(p.url()).pathname, '/plate');
+    for (const k of ['russ', 'nora']) await p.locator(`[data-do=count][data-key=${k}][data-n="-1"]`).tap();
     // One of several orders goes all the way back: it's never called returned before it is, and it doesn't just vanish.
     await p.goto('/dish/ben'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await press(); await p.see('You’re in!'); await ben.ok('kitchen/drop', {}); await app.desk.ok('desk/bank', { down: true });
     await p.goto('/track'); await p.getByRole('button', { name: 'Money back' }).tap(); await p.see('$17 is on its way back to you for Ben’s ramen.');
@@ -198,15 +198,15 @@ const WALKS = {
     assert.equal(await paid('Ada'), 9500);
     // A change this tab hasn't heard about yet (a tab isn't told about its own writes) still stops Pay.
     await p.locator('[data-do=count][data-key=ben][data-n="-1"]').tap();
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
     const { town } = await (await p.request.get('/api/town')).json(), had2 = await paid('Ada');
-    const behind = change => p.evaluate(([c, menu]) => { const k = 'grubonia.plate', v = JSON.parse(localStorage.getItem(k)); if (c === 'add') { v.items.eleni = 1; v.menus.eleni = menu; } else v.way = 'pickup'; localStorage.setItem(k, JSON.stringify(v)); }, [change, town.dishes.find(d => d.id === 'eleni').menu]);
+    const behind = change => p.evaluate(([c, menu]) => { const k = 'grubonia.plate', v = JSON.parse(localStorage.getItem(k)); if (c === 'add') { v.items.ellen = 1; v.menus.ellen = menu; } else v.way = 'pickup'; localStorage.setItem(k, JSON.stringify(v)); }, [change, town.dishes.find(d => d.id === 'ellen').menu]);
     await behind('add'); await press(); await p.see('Your plate changed in another tab.'); await p.see('Gyros'); assert.equal(await paid('Ada'), had2);
     // One added while the payment is on its way stays on the plate, and only what was paid for comes off.
-    await p.locator('[data-do=count][data-key=eleni][data-n="-1"]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
+    await p.locator('[data-do=count][data-key=ellen][data-n="-1"]').tap(); await p.goto('/pay'); await p.see('1 × Tamales');
     await p.route('**/api/order', async r => { const a = await r.fetch(); await behind('add'); await r.fulfill({ response: a }); });
     await press(); await p.see('You’re in!'); await p.unroute('**/api/order'); assert.equal(await paid('Ada'), had2 + 1500);
-    await p.goto('/plate'); await p.see('Pay $18'); assert.equal(await p.locator('[data-do=count][data-key=lupe]').count(), 0);
+    await p.goto('/plate'); await p.see('Pay $18'); assert.equal(await p.locator('[data-do=count][data-key=linda]').count(), 0);
     // Pickup or bike, and when, count as the plate too.
     await p.goto('/pay'); await p.see('Where’s dinner going?'); await q.goto('/plate'); await q.getByRole('button', { name: 'Pick it up' }).click(); await p.see('Your plate changed in another tab.'); assert.equal(new URL(p.url()).pathname, '/plate');
     await p.getByRole('button', { name: 'By bike, free' }).tap();
@@ -222,27 +222,27 @@ const WALKS = {
     await press(); await p.see('We lost the connection.'); await ben.ok('kitchen/drop', {});
     const back = (await (await p.request.get('/api/track')).json()).orders.flatMap(o => o.lines).find(l => l.asking && l.cook === 'Ben' && l.price === 1700);
     await p.request.post('/api/money-back', { headers: { origin: app.site }, data: { line: back.id } });
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); const now = await paid('Ada'); await press(); await p.see('That dinner’s off now, and your money’s back on your card.'); assert.equal(await paid('Ada'), now);
-    await p.locator('[data-do=count][data-key=lupe][data-n="-1"]').tap();
-    // Priya signs in on the other tab. Ada's address leaves this one, and Pay here isn't Priya's money.
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); assert.equal(await p.inputValue('[name=address]'), '100 Sample Street'); await p.fill('[name=address]', '100 Sample Street, back door');
-    const priya = await paid('Priya'); await signIn(pat);
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); const now = await paid('Ada'); await press(); await p.see('That dinner’s off now, and your money’s back on your card.'); assert.equal(await paid('Ada'), now);
+    await p.locator('[data-do=count][data-key=linda][data-n="-1"]').tap();
+    // Paige signs in on the other tab. Ada's address leaves this one, and Pay here isn't Paige's money.
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); assert.equal(await p.inputValue('[name=address]'), '100 Sample Street'); await p.fill('[name=address]', '100 Sample Street, back door');
+    const paige = await paid('Paige'); await signIn(pat);
     await p.waitForFunction(() => !document.body.innerHTML.includes('100 Sample') && ![...document.querySelectorAll('input')].some(i => i.value.includes('100 Sample')));
-    assert.equal(await paid('Priya'), priya);
+    assert.equal(await paid('Paige'), paige);
     // A guest is filling in the pay page when a cook signs up in another tab. The guest's address goes, and it says who's signed in.
     await nobody();
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.fill('[name=address]', '109 Sample Street');
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.fill('[name=address]', '109 Sample Street');
     await q.goto('/cooks'); await q.fill('[name=dish]', 'Pie'); await q.fill('[name=name]', 'Ava Sample'); await q.press('[name=name]', 'Enter'); await q.waitForURL('**/cooks/you'); await q.fill('[name=address]', '77 Sample Lane'); await q.fill('[name=phone]', '970-555-0166'); await q.fill('[name=password]', 'pie-pie-pie'); await q.locator('.dock .btn').click(); await q.waitForURL('**/kitchen/papers');
     await p.see('You’re signed in as Ava now.'); assert.equal(await p.inputValue('[name=address]'), '77 Sample Lane');
-    // A guest presses Pay and Priya signs in elsewhere before the new account is ready. Priya isn't charged and keeps her address.
+    // A guest presses Pay and Paige signs in elsewhere before the new account is ready. Paige isn't charged and keeps her address.
     await nobody();
-    await p.goto('/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); for (const [k, v] of Object.entries({ name: 'Kat Sample', address: '109 Sample Street', phone: '970-555-0167', password: 'kat-kat-kat' })) await p.fill(`[name=${k}]`, v);
-    // Chrome has Kat's cookie as soon as the headers land, so Priya signs in once the answer is on its way but not read.
+    await p.goto('/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); for (const [k, v] of Object.entries({ name: 'Kat Sample', address: '109 Sample Street', phone: '970-555-0167', password: 'kat-kat-kat' })) await p.fill(`[name=${k}]`, v);
+    // Chrome has Kat's cookie as soon as the headers land, so Paige signs in once the answer is on its way but not read.
     await p.evaluate(() => { const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (String(u).endsWith('sign-up')) { const json = r.json.bind(r); r.json = async () => { window.held = true; while (!window.go) await new Promise(ok => setTimeout(ok, 50)); return json(); }; } return r; }; });
-    const own = await paid('Priya'); await press(); await p.waitForFunction(() => window.held); await signIn(pat); await p.evaluate(() => { window.go = true; });
-    await p.see('You’re signed in as Priya now. Take another look.'); assert.deepEqual([await paid('Priya'), await paid('Kat')], [own, 0]); assert.ok(!(await p.content()).includes('109 Sample'));
+    const own = await paid('Paige'); await press(); await p.waitForFunction(() => window.held); await signIn(pat); await p.evaluate(() => { window.go = true; });
+    await p.see('You’re signed in as Paige now. Take another look.'); assert.deepEqual([await paid('Paige'), await paid('Kat')], [own, 0]); assert.ok(!(await p.content()).includes('109 Sample'));
     // The dinner moves a month while the pay page is open. A reload says so before anyone pays.
-    await app.desk.ok('desk/start', { scene: 'quiet' }); await p.be('Ada', '/dish/lupe'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('Sunday, June 6');
+    await app.desk.ok('desk/start', { scene: 'quiet' }); await p.be('Ada', '/dish/linda'); await p.locator('[data-do=add]').tap(); await p.goto('/pay'); await p.see('Sunday, June 6');
     await next(app.desk); await p.reload(); await p.see('Dinner’s Sunday, July 4 now.'); await p.see('Sunday, July 4, 6:00');
   },
   async 'two tabs paying at the same moment'(app) {
@@ -254,7 +254,7 @@ const WALKS = {
     const lose = (t, n) => t.route('**/api/order', async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: '{"order":' }); }, { times: n });
     const add = async (t, id) => { await t.goto('/dish/' + id); await t.locator('[data-do=add]').click(); await t.waitForURL('**/plate'); };
     // Both tabs are declined, one slowly. The other pays with a good card and loses the answer. Asking again still finds that one order.
-    await p.be('Ada'); await card('pm_card_visa_chargeDeclined'); await add(p, 'lupe'); await p.goto('/pay'); await q.goto('/pay'); await sees(p, '1 × Tamales'); await sees(q, '1 × Tamales');
+    await p.be('Ada'); await card('pm_card_visa_chargeDeclined'); await add(p, 'linda'); await p.goto('/pay'); await q.goto('/pay'); await sees(p, '1 × Tamales'); await sees(q, '1 × Tamales');
     let slow = await hold(p); await press(p); await slow.landed; await press(q); await sees(q, 'That card didn’t go through.');
     await q.getByText('Works, 4242').click(); await lose(q, 2); await press(q); await sees(q, 'We lost the connection.'); assert.equal(await paid(), 1500);
     slow.go(); await sees(p, 'That card didn’t go through.'); await press(q); await sees(q, 'You’re in!'); assert.equal(await paid(), 1500);
@@ -264,14 +264,14 @@ const WALKS = {
     await add(q, 'ben'); await sees(q, 'Pay $18'); slow.go(); await p.waitForURL('**/track'); assert.equal(await paid(), 3200);
     await p.goto('/plate'); await sees(p, 'Pay $18'); await p.locator('[data-do=count][data-key=ben][data-n="-1"]').click();
     // Three of the last six are being paid for when a fourth goes on. The refresh leaves it alone, and it's still there after.
-    await add(p, 'marisol'); for (const n of ['Pay $28', 'Pay $42']) { await p.locator('[data-do=count][data-key=marisol][data-n="1"]').click(); await sees(p, n); }
-    await q.goto('/plate'); await sees(q, 'Pay $42'); slow = await hold(p); await press(p); await slow.landed; await q.locator('[data-do=count][data-key=marisol][data-n="1"]').click(); await sees(q, 'Pay $56');
+    await add(p, 'russ'); for (const n of ['Pay $28', 'Pay $42']) { await p.locator('[data-do=count][data-key=russ][data-n="1"]').click(); await sees(p, n); }
+    await q.goto('/plate'); await sees(q, 'Pay $42'); slow = await hold(p); await press(p); await slow.landed; await q.locator('[data-do=count][data-key=russ][data-n="1"]').click(); await sees(q, 'Pay $56');
     await q.waitForResponse('**/api/town'); await q.waitForTimeout(200); await sees(q, 'Pay $56'); slow.go(); await p.waitForURL('**/track'); assert.equal(await paid(), 7400); await sees(q, 'Pay $14');
     // The last three are paid for and both answers are lost. They stay on the plate, so asking again can find them.
-    await p.goto('/plate'); for (const n of ['Pay $28', 'Pay $42']) { await p.locator('[data-do=count][data-key=marisol][data-n="1"]').click(); await sees(p, n); }
+    await p.goto('/plate'); for (const n of ['Pay $28', 'Pay $42']) { await p.locator('[data-do=count][data-key=russ][data-n="1"]').click(); await sees(p, n); }
     await lose(p, 2); await press(p); await sees(p, 'We lost the connection.'); await p.goto('/plate'); await sees(p, 'Pay $42'); await press(p); await sees(p, 'You’re in!'); assert.equal(await paid(), 11600);
     // The time changes in the other tab during a try that's declined: back to the plate to look, with both things said.
-    await card('pm_card_visa_chargeDeclined'); await add(p, 'lupe'); await p.goto('/pay'); await sees(p, '1 × Tamales'); await q.goto('/plate'); await sees(q, 'Pay $15'); slow = await hold(p); await press(p); await slow.landed;
+    await card('pm_card_visa_chargeDeclined'); await add(p, 'linda'); await p.goto('/pay'); await sees(p, '1 × Tamales'); await q.goto('/plate'); await sees(q, 'Pay $15'); slow = await hold(p); await press(p); await slow.landed;
     await q.getByRole('button', { name: '6:30' }).click(); slow.go(); await sees(p, 'Your plate changed in another tab. That card didn’t go through. You weren’t charged.'); assert.equal(new URL(p.url()).pathname, '/plate'); assert.equal(await paid(), 11600);
   },
 };

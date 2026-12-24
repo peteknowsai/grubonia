@@ -13,20 +13,20 @@ const row = (a, name, who = 'neighbors') => a[who].find(n => n.name.startsWith(n
 const alertOf = async p => (await p.ok('track')).orders.flatMap(o => o.lines).find(l => l.asking);
 
 test('two people press Pay for the last plate: one gets it', async () => {
-  const names = ['Ada', 'Priya', 'Sam', 'June', 'Theo', 'Rosa', 'Walt', 'Imani', 'Gus', 'Lena'], people = await Promise.all(names.map(n => withCard(n)));
-  assert.equal(dish(await desk.ok('town'), 'marisol').left, 6);
-  const got = await Promise.all(people.map(p => p.order({ marisol: 1 })));
+  const names = ['Ada', 'Paige', 'Sam', 'June', 'Theo', 'Ruth', 'Walt', 'Ivy', 'Gus', 'Lena'], people = await Promise.all(names.map(n => withCard(n)));
+  assert.equal(dish(await desk.ok('town'), 'russ').left, 6);
+  const got = await Promise.all(people.map(p => p.order({ russ: 1 })));
   assert.equal(got.filter(r => r.status === 'paid' || r.status === 200).length + got.filter(r => r.status === 409).length, 10);
-  const m = dish(await desk.ok('town'), 'marisol');
+  const m = dish(await desk.ok('town'), 'russ');
   assert.deepEqual([m.sold, m.left], [30, 0]);
-  const late = await people[0].order({ marisol: 1 });
+  const late = await people[0].order({ russ: 1 });
   assert.equal(late.status, 409); assert.match(late.error, /sold out/);
   await books();
 });
 
 test('pressing Pay five times is one order and one charge', async () => {
   const ada = await withCard('Ada'), key = crypto.randomUUID();
-  const got = await Promise.all([1, 2, 3, 4, 5].map(() => ada.order({ lupe: 2, eleni: 1 }, { key })));
+  const got = await Promise.all([1, 2, 3, 4, 5].map(() => ada.order({ linda: 2, ellen: 1 }, { key })));
   assert.equal(new Set(got.map(r => r.order)).size, 1);
   assert.equal(row(await books(), 'Ada').charged, 4800);
   assert.equal((await ada.ok('track')).orders.length, 1);
@@ -34,38 +34,38 @@ test('pressing Pay five times is one order and one charge', async () => {
 
 test('the same key with a different plate says the first one went through, and buys nothing', async () => {
   const ada = await withCard('Ada'), key = crypto.randomUUID();
-  assert.equal((await ada.order({ lupe: 1, eleni: 1 }, { key })).other, undefined);
-  assert.equal((await ada.order({ eleni: 1, lupe: 1 }, { key })).other, false, 'the same plate in another order');
-  const r = await ada.order({ marisol: 1 }, { key });
+  assert.equal((await ada.order({ linda: 1, ellen: 1 }, { key })).other, undefined);
+  assert.equal((await ada.order({ ellen: 1, linda: 1 }, { key })).other, false, 'the same plate in another order');
+  const r = await ada.order({ russ: 1 }, { key });
   assert.deepEqual([r.status, r.other], ['paid', true]);
   await ada.ok('me', { address: '155 Sample Street' });
-  assert.equal((await ada.order({ lupe: 1, eleni: 1 }, { key })).other, true, 'the same plate to a new address isn’t the one that was paid for');
+  assert.equal((await ada.order({ linda: 1, ellen: 1 }, { key })).other, true, 'the same plate to a new address isn’t the one that was paid for');
   assert.equal(row(await books(), 'Ada').charged, 3300);
 });
 
 test('a card or address another tab saved since is never used without a look', async () => {
   const ada = await withCard('Ada', 'pm_card_visa_chargeDeclined'), { me } = (await ada.ok('town')).town, shown = { address: me.address, card: me.card }, key = crypto.randomUUID();
   await ada.ok('me', { card: 'pm_card_visa' });
-  assert.match((await ada.order({ lupe: 1 }, { ...shown, key })).error, /changed in another tab/);
+  assert.match((await ada.order({ linda: 1 }, { ...shown, key })).error, /changed in another tab/);
   await ada.ok('me', { address: '155 Sample Street' });
-  assert.equal((await ada.order({ lupe: 1 }, { address: shown.address, key })).status, 409);
+  assert.equal((await ada.order({ linda: 1 }, { address: shown.address, key })).status, 409);
   assert.equal(row(await books(), 'Ada'), undefined, 'nothing was even tried');
-  assert.equal((await ada.order({ lupe: 1 }, { address: shown.address, way: 'pickup', key })).status, 'paid', 'a pickup doesn’t need the porch');
+  assert.equal((await ada.order({ linda: 1 }, { address: shown.address, way: 'pickup', key })).status, 'paid', 'a pickup doesn’t need the porch');
   await ada.ok('me', { card: 'pm_card_visa_chargeDeclined' });
-  const again = await ada.order({ lupe: 1 }, { way: 'pickup', key });
+  const again = await ada.order({ linda: 1 }, { way: 'pickup', key });
   assert.deepEqual([again.status, again.other], ['paid', false], 'the first try is still found');
   assert.equal(row(await books(), 'Ada').charged, 1500);
 });
 
 test('every dollar back is counted, a swapped dish included, and a refunded order isn’t called paid', async () => {
-  const ada = await withCard('Ada'), marisol = await as('Marisol'), key = crypto.randomUUID();
+  const ada = await withCard('Ada'), russ = await as('Russ'), key = crypto.randomUUID();
   const { gone, touched } = await ada.order({ ben: 1 }, { key });
   assert.deepEqual([gone, touched], [false, false]);
   await next(desk, 2);
-  await ada.ok('swap', { line: (await alertOf(ada)).id, cook: 'marisol' });
+  await ada.ok('swap', { line: (await alertOf(ada)).id, cook: 'russ' });
   const swapped = await ada.order({ ben: 1 }, { key });
   assert.deepEqual([swapped.gone, swapped.touched, swapped.owed], [false, true, false]);
-  await marisol.ok('kitchen/drop', {}); await desk.ok('desk/bank', { down: true });
+  await russ.ok('kitchen/drop', {}); await desk.ok('desk/bank', { down: true });
   await ada.ok('money-back', { line: (await alertOf(ada)).id });
   const back = async () => (await ada.ok('track')).orders[0].back.map(r => [r.amount, r.done]);
   assert.deepEqual(await back(), [[1700, true], [1400, false]]);
@@ -77,18 +77,18 @@ test('every dollar back is counted, a swapped dish included, and a refunded orde
 });
 
 test('a declined card buys nothing and frees the plates', async () => {
-  const ada = await withCard('Ada', 'pm_card_visa_chargeDeclined'), before = dish(await desk.ok('town'), 'lupe').left;
-  const r = await ada.order({ lupe: 3 });
+  const ada = await withCard('Ada', 'pm_card_visa_chargeDeclined'), before = dish(await desk.ok('town'), 'linda').left;
+  const r = await ada.order({ linda: 3 });
   assert.equal(r.status, 'failed');
-  assert.equal(dish(r, 'lupe').left, before);
+  assert.equal(dish(r, 'linda').left, before);
   assert.equal(row(await books(), 'Ada').charged, 0);
   await ada.ok('me', { card: 'pm_card_visa' });
-  assert.equal((await ada.order({ lupe: 3 })).status, 'paid');
+  assert.equal((await ada.order({ linda: 3 })).status, 'paid');
 });
 
 test('one cook’s payment fails: the neighbor isn’t charged for any of it', async () => {
   const ada = await withCard('Ada', 'pretend_second_fails');
-  const r = await ada.order({ lupe: 1, eleni: 1, marisol: 1 });
+  const r = await ada.order({ linda: 1, ellen: 1, russ: 1 });
   assert.equal(r.status, 'failed'); assert.equal(r.undoing, false);
   const a = row(await books(), 'Ada');
   assert.deepEqual([a.charged, a.back, a.plates], [0, 0, 0]);
@@ -97,14 +97,14 @@ test('one cook’s payment fails: the neighbor isn’t charged for any of it', a
 
 test('one payment fails after another was taken: the taken one goes back', async () => {
   const ada = await withCard('Ada', 'pretend_take_fails');
-  assert.equal((await ada.order({ lupe: 1, eleni: 1 })).status, 'failed');
+  assert.equal((await ada.order({ linda: 1, ellen: 1 })).status, 'failed');
   const a = row(await books(), 'Ada');
   assert.deepEqual([a.charged, a.back, a.plates], [1500, 1500, 0]);
 });
 
 test('a price the neighbor didn’t see is never charged', async () => {
   const ada = await withCard('Ada');
-  assert.equal((await ada.order({ lupe: 1 }, { total: 1400 })).status, 409);
+  assert.equal((await ada.order({ linda: 1 }, { total: 1400 })).status, 409);
   await books();
 });
 
@@ -128,15 +128,15 @@ test('a cook who changes the dish or the price gets a new menu: an old plate is 
   assert.equal((await pay(now.menu, 5900)).status, 'paid');
   assert.ok((await alertOfAnyone()).some(l => l.short === 'Ramen'), 'people asked about the ramen still see ramen');
   await books();
-  async function alertOfAnyone() { const out = []; for (const n of ['Priya', 'Sam', 'June', 'Theo', 'Rosa', 'Walt', 'Imani', 'Gus', 'Lena', 'Otis', 'Mei', 'Hank', 'Nell', 'Ravi', 'Cora', 'Abe', 'Dot', 'Felix', 'Wren', 'Ines', 'Joan', 'Kip', 'Lou']) out.push(...(await (await as(n)).ok('track')).orders.flatMap(o => o.lines.filter(l => l.asking))); return out; }
+  async function alertOfAnyone() { const out = []; for (const n of ['Paige', 'Sam', 'June', 'Theo', 'Ruth', 'Walt', 'Ivy', 'Gus', 'Lena', 'Otis', 'Meg', 'Hank', 'Nell', 'Roy', 'Cora', 'Abe', 'Dot', 'Felix', 'Wren', 'Iris', 'Joan', 'Kip', 'Lou']) out.push(...(await (await as(n)).ok('track')).orders.flatMap(o => o.lines.filter(l => l.asking))); return out; }
 });
 
 test('dinner that never came is money back at midnight; a pickup left on the porch isn’t', async () => {
-  const ada = await withCard('Ada'), lupe = await as('Lupe');
-  const { order } = await ada.order({ lupe: 1, eleni: 1 }, { way: 'pickup' });
+  const ada = await withCard('Ada'), linda = await as('Linda');
+  const { order } = await ada.order({ linda: 1, ellen: 1 }, { way: 'pickup' });
   await until(desk, '2027-06-06', 17, 20);
-  for (const f of [160, 0, 0, 150]) await lupe.ok('kitchen/step', { step: (await lupe.ok('kitchen')).menu.steps, f });
-  await lupe.ok('kitchen/pack', { line: (await lupe.ok('kitchen')).menu.orders.find(o => o.id === order).line });
+  for (const f of [160, 0, 0, 150]) await linda.ok('kitchen/step', { step: (await linda.ok('kitchen')).menu.steps, f });
+  await linda.ok('kitchen/pack', { line: (await linda.ok('kitchen')).menu.orders.find(o => o.id === order).line });
   await until(desk, '2027-06-07', 9);
   const a = await books(), A = row(a, 'Ada');
   assert.deepEqual([A.charged, A.back, A.plates], [3300, 1800, 1500]);
@@ -146,13 +146,13 @@ test('dinner that never came is money back at midnight; a pickup left on the por
 
 test('money back after a move can’t leave a cook on with too few plates', async () => {
   await desk.ok('desk/start', { scene: 'quiet' }); await next(desk);
-  const lupe = await as('Lupe'), eleni = await as('Eleni'), { menu } = await lupe.ok('kitchen');
-  await eleni.ok('kitchen/numbers', { min: 6, cap: 24 });
-  await lupe.ok('kitchen/numbers', { min: menu.sold, cap: menu.cap });
-  assert.equal((await lupe.ok('kitchen')).menu.status, 'on');
-  const names = (await lupe.ok('kitchen')).menu.orders, one = await as(names[0].name);
+  const linda = await as('Linda'), ellen = await as('Ellen'), { menu } = await linda.ok('kitchen');
+  await ellen.ok('kitchen/numbers', { min: 6, cap: 24 });
+  await linda.ok('kitchen/numbers', { min: menu.sold, cap: menu.cap });
+  assert.equal((await linda.ok('kitchen')).menu.status, 'on');
+  const names = (await linda.ok('kitchen')).menu.orders, one = await as(names[0].name);
   await one.ok('money-back-moved', { order: names[0].id });
-  assert.equal((await lupe.ok('kitchen')).menu.status, 'selling');
+  assert.equal((await linda.ok('kitchen')).menu.status, 'selling');
   await next(desk);
   const last = names.at(-1);
   assert.equal((await (await as(last.name)).raw('money-back-moved', { order: last.id })).status, 409, 'not once cooks are counted');
@@ -163,33 +163,33 @@ test('a pay page left open while dinner moves a month doesn’t buy the new mont
   await desk.ok('desk/start', { scene: 'quiet' });
   const ada = await withCard('Ada'), { town } = await ada.ok('town');
   await next(desk);
-  assert.equal((await ada.order({ lupe: 1 }, { night: town.night.date })).status, 409);
-  assert.equal((await ada.order({ lupe: 1 })).status, 'paid');
+  assert.equal((await ada.order({ linda: 1 }, { night: town.night.date })).status, 409);
+  assert.equal((await ada.order({ linda: 1 })).status, 'paid');
   await books();
 });
 
 test('papers have to cover every dinner a cook is on, not just the next one', async () => {
-  const lupe = await as('Lupe'), ben = await as('Ben');
+  const linda = await as('Linda'), ben = await as('Ben');
   await next(desk, 2); // Ben is off June and opens July
   await ben.ok('kitchen/open', {});
   assert.equal((await ben.raw('kitchen/number', { number: 'SAMPLE-0005', day: '2026-06-20' })).status, 400);
-  await lupe.ok('kitchen/number', { number: 'SAMPLE-0001', day: '2026-06-20' }); // good through June 6, and she isn't on July
+  await linda.ok('kitchen/number', { number: 'SAMPLE-0001', day: '2026-06-20' }); // good through June 6, and she isn't on July
   await until(desk, '2027-06-07', 9);
-  assert.equal((await lupe.raw('kitchen/open', {})).status, 409);
+  assert.equal((await linda.raw('kitchen/open', {})).status, 409);
 });
 
 test('a registration that runs out before the new night takes the cook off, with money back', async () => {
   await desk.ok('desk/start', { scene: 'quiet' });
-  const lupe = await as('Lupe');
-  await until(desk, '2028-02-06', 12); // the night before this one moves to March 5; Lupe registered February 20, 2027
+  const linda = await as('Linda');
+  await until(desk, '2028-02-06', 12); // the night before this one moves to March 5; Linda registered February 20, 2027
   await until(desk, '2028-02-28', 12);
-  const k = await lupe.ok('kitchen');
+  const k = await linda.ok('kitchen');
   assert.ok(k.missing.includes('number')); assert.equal(k.menu.status, 'off');
-  assert.equal((await lupe.raw('kitchen/open', {})).status, 409);
-  assert.equal((await lupe.raw('kitchen/number', { number: 'SAMPLE-0001', day: '2027-02-20' })).status, 400);
-  await lupe.ok('kitchen/number', { number: 'SAMPLE-0001', day: '2028-02-21' });
-  await lupe.ok('kitchen/open', {});
-  assert.equal(row(await books(), 'Lupe', 'cooks').plates, 0);
+  assert.equal((await linda.raw('kitchen/open', {})).status, 409);
+  assert.equal((await linda.raw('kitchen/number', { number: 'SAMPLE-0001', day: '2027-02-20' })).status, 400);
+  await linda.ok('kitchen/number', { number: 'SAMPLE-0001', day: '2028-02-21' });
+  await linda.ok('kitchen/open', {});
+  assert.equal(row(await books(), 'Linda', 'cooks').plates, 0);
 });
 
 test('swaps to a dearer and a cheaper dish; the difference is right to the dollar', async () => {
@@ -198,10 +198,10 @@ test('swaps to a dearer and a cheaper dish; the difference is right to the dolla
   await next(desk, 2);
   let l = await alertOf(ada);
   assert.equal((await ada.raw('swap', { line: l.id, cook: 'ben' })).status, 409, 'can’t swap to a cook who’s off');
-  await ada.ok('swap', { line: l.id, cook: 'eleni' });
+  await ada.ok('swap', { line: l.id, cook: 'ellen' });
   l = await alertOf(sam);
   const before = row((await desk.ok('desk')).audit, 'Sam');
-  await sam.ok('swap', { line: l.id, cook: 'marisol' });
+  await sam.ok('swap', { line: l.id, cook: 'russ' });
   const a = await books(), A = row(a, 'Ada'), M = row(a, 'Sam');
   assert.deepEqual([A.charged - A.back, A.plates], [3600, 3600]);
   assert.equal((before.charged - before.back) - (M.charged - M.back), 300);
@@ -213,7 +213,7 @@ test('a swap whose card fails changes nothing, and can still be refunded', async
   await ada.order({ ben: 1 }); await next(desk, 2);
   await ada.ok('me', { card: 'pm_card_visa_chargeDeclined' });
   const l = await alertOf(ada);
-  assert.equal((await ada.raw('swap', { line: l.id, cook: 'eleni' })).status, 402);
+  assert.equal((await ada.raw('swap', { line: l.id, cook: 'ellen' })).status, 402);
   assert.equal((await alertOf(ada)).id, l.id);
   await ada.ok('money-back', { line: l.id });
   const a = row(await books(), 'Ada');
@@ -221,7 +221,7 @@ test('a swap whose card fails changes nothing, and can still be refunded', async
 });
 
 test('two devices answer one alert at once: one answer counts', async () => {
-  for (const [first, second] of [[['swap', { cook: 'eleni' }], ['money-back', {}]], [['money-back', {}], ['swap', { cook: 'eleni' }]], [['swap', { cook: 'eleni' }], ['swap', { cook: 'marisol' }]], [['money-back', {}], ['money-back', {}]]]) {
+  for (const [first, second] of [[['swap', { cook: 'ellen' }], ['money-back', {}]], [['money-back', {}], ['swap', { cook: 'ellen' }]], [['swap', { cook: 'ellen' }], ['swap', { cook: 'russ' }]], [['money-back', {}], ['money-back', {}]]]) {
     await desk.ok('desk/start', { scene: 'selling' });
     const phone = await withCard('Ada'), laptop = await as('Ada');
     await phone.order({ ben: 1 }); await next(desk, 2);
@@ -235,7 +235,7 @@ test('two devices answer one alert at once: one answer counts', async () => {
 
 test('unanswered alerts are refunded once at the Friday cutoff, however often the job runs', async () => {
   const ada = await withCard('Ada');
-  await ada.order({ ben: 2, lupe: 1 }); await next(desk, 2);
+  await ada.order({ ben: 2, linda: 1 }); await next(desk, 2);
   await until(desk, '2027-06-04', 20, 59);
   assert.ok(await alertOf(ada), 'still open a minute before');
   await until(desk, '2027-06-04', 21);
@@ -245,7 +245,7 @@ test('unanswered alerts are refunded once at the Friday cutoff, however often th
   assert.deepEqual([A.charged, A.back, A.plates], [4900, 3400, 1500]);
   assert.deepEqual([ben.charged, ben.back], [15300 + 3400, 15300 + 3400]);
   assert.ok(ben.fees > 0, 'the card fee stays spent, as on Stripe');
-  assert.equal((await ada.order({ lupe: 1 })).status, 409, 'closed');
+  assert.equal((await ada.order({ linda: 1 })).status, 409, 'closed');
 });
 
 test('refunds wait out a bank outage, then go once', async () => {
@@ -255,7 +255,7 @@ test('refunds wait out a bank outage, then go once', async () => {
   await ada.ok('money-back', { line: (await alertOf(ada)).id });
   assert.equal((await desk.ok('desk')).audit.waiting, 1);
   assert.equal((await ada.ok('track')).orders[0].back[0].done, false);
-  const failed = await ada.order({ lupe: 1 });
+  const failed = await ada.order({ linda: 1 });
   assert.equal(failed.status, 'failed'); assert.equal(failed.undoing, true);
   await desk.ok('desk/bank', { down: false });
   const A = row(await books(), 'Ada');
@@ -264,7 +264,7 @@ test('refunds wait out a bank outage, then go once', async () => {
 
 test('nobody reaches the minimum: the night moves, plates move with it, one tap takes the money back', async () => {
   await desk.ok('desk/start', { scene: 'quiet' });
-  const ada = await withCard('Ada'), { order } = await ada.order({ lupe: 1, ben: 1 });
+  const ada = await withCard('Ada'), { order } = await ada.order({ linda: 1, ben: 1 });
   const r = await next(desk);
   assert.equal(r.night, '2027-07-04'); assert.equal(r.moved, '2027-06-06');
   const t = await ada.ok('track');
@@ -273,61 +273,61 @@ test('nobody reaches the minimum: the night moves, plates move with it, one tap 
   await Promise.all([ada.raw('money-back-moved', { order }), ada.raw('money-back-moved', { order })]);
   const A = row(await books(), 'Ada');
   assert.deepEqual([A.charged, A.back, A.plates], [3200, 3200, 0]);
-  assert.equal((await ada.order({ lupe: 1 })).status, 'paid', 'can order for the new night');
+  assert.equal((await ada.order({ linda: 1 })).status, 'paid', 'can order for the new night');
   assert.equal((await ada.ok('track')).orders.find(o => o.lines.length).canTakeBack, false, 'a plate bought for the new night isn’t a moved plate');
 });
 
 test('a cook who is on drops out: alerts before the cutoff, straight refunds after', async () => {
-  const ada = await withCard('Ada'), lupe = await as('Lupe'), eleni = await as('Eleni');
-  await ada.order({ lupe: 1, eleni: 1 }); await next(desk);
-  await lupe.ok('kitchen/drop', {});
-  assert.equal((await alertOf(ada)).cook, 'Lupe');
-  await ada.ok('swap', { line: (await alertOf(ada)).id, cook: 'marisol' });
+  const ada = await withCard('Ada'), linda = await as('Linda'), ellen = await as('Ellen');
+  await ada.order({ linda: 1, ellen: 1 }); await next(desk);
+  await linda.ok('kitchen/drop', {});
+  assert.equal((await alertOf(ada)).cook, 'Linda');
+  await ada.ok('swap', { line: (await alertOf(ada)).id, cook: 'russ' });
   await until(desk, '2027-06-05', 9);
-  await eleni.ok('kitchen/drop', {});
+  await ellen.ok('kitchen/drop', {});
   const A = row(await books(), 'Ada');
   assert.deepEqual([A.charged - A.back, A.plates], [1400, 1400]);
 });
 
 test('a short cook can cook anyway; silence lets the orders move', async () => {
-  const ben = await as('Ben'), noi = await as('Noi');
+  const ben = await as('Ben'), nora = await as('Nora');
   await next(desk);
   assert.equal((await ben.ok('kitchen')).menu.status, 'short');
   await ben.ok('kitchen/choose', { cook: true });
   await next(desk);
   assert.equal((await ben.ok('kitchen')).menu.status, 'on');
-  assert.equal((await noi.ok('kitchen')).menu.status, 'off');
+  assert.equal((await nora.ok('kitchen')).menu.status, 'off');
 });
 
 test('cutoff during a swap: nobody loses a plate or a dollar', async () => {
   const ada = await withCard('Ada');
   await ada.order({ ben: 1 }); await next(desk, 2);
   const line = (await alertOf(ada)).id;
-  const menu = dish(await ada.ok('town'), 'eleni').menu;
-  await Promise.all([ada.raw('swap', { line, cook: 'eleni', menu }), until(desk, '2027-06-04', 21)]);
+  const menu = dish(await ada.ok('town'), 'ellen').menu;
+  await Promise.all([ada.raw('swap', { line, cook: 'ellen', menu }), until(desk, '2027-06-04', 21)]);
   const A = row(await books(), 'Ada');
   assert.ok([0, 1800].includes(A.plates)); assert.equal(A.charged - A.back, A.plates);
 });
 
 test('a payment that finishes after dinner is over goes back', async () => {
   const ada = await withCard('Ada');
-  const [r] = await Promise.all([ada.order({ lupe: 1, eleni: 1, marisol: 1 }), new Promise(ok => setTimeout(ok, 60)).then(() => until(desk, '2027-06-07', 9))]);
+  const [r] = await Promise.all([ada.order({ linda: 1, ellen: 1, russ: 1 }), new Promise(ok => setTimeout(ok, 60)).then(() => until(desk, '2027-06-07', 9))]);
   assert.ok(['paid', 409].includes(r.status), String(r.status));
   const a = row(await books(), 'Ada');
   assert.deepEqual([a?.plates ?? 0, (a?.charged ?? 0) - (a?.back ?? 0)], [0, 0]);
 });
 
 test('a screen drawn for one person can’t spend another’s money or change their address', async () => {
-  const priya = await withCard('Priya'), { town } = await priya.ok('town'), ada = (await (await as('Ada')).ok('town')).town.me.id, old = { 'x-who': String(ada) };
-  const order = { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', address: town.me.address, card: town.me.card, total: 1500, items: [{ cook: 'lupe', menu: dish({ town }, 'lupe').menu, style: 'classic', qty: 1 }] };
-  const before = row(await books(), 'Priya').charged;
+  const paige = await withCard('Paige'), { town } = await paige.ok('town'), ada = (await (await as('Ada')).ok('town')).town.me.id, old = { 'x-who': String(ada) };
+  const order = { key: crypto.randomUUID(), night: town.night.date, way: 'bike', slot: '6:00', address: town.me.address, card: town.me.card, total: 1500, items: [{ cook: 'linda', menu: dish({ town }, 'linda').menu, style: 'classic', qty: 1 }] };
+  const before = row(await books(), 'Paige').charged;
   for (const [path, body] of [['me', { address: '100 Sample Street' }], ['order', order], ['sign-up', {}]]) {
-    const r = await priya.raw(path, body, old);
-    assert.equal(r.status, 409); assert.match(r.error, /signed in as Priya now/);
+    const r = await paige.raw(path, body, old);
+    assert.equal(r.status, 409); assert.match(r.error, /signed in as Paige now/);
   }
-  assert.equal(row(await books(), 'Priya').charged, before);
-  assert.equal((await priya.ok('town')).town.me.address, town.me.address);
-  assert.equal((await priya.raw('order', order, { 'x-who': String(town.me.id) })).status, 'paid');
+  assert.equal(row(await books(), 'Paige').charged, before);
+  assert.equal((await paige.ok('town')).town.me.address, town.me.address);
+  assert.equal((await paige.raw('order', order, { 'x-who': String(town.me.id) })).status, 'paid');
 });
 
 test('a restart in the middle of paying leaves nobody charged for nothing', async () => {
@@ -335,7 +335,7 @@ test('a restart in the middle of paying leaves nobody charged for nothing', asyn
   const ends = await Promise.all([20, 60, 105, 150, 230].map(async (ms, i) => {
     const port = 8141 + i, one = await start(port), ada = await one.person().be('Ada');
     await ada.ok('me', { card: 'pm_card_visa' });
-    const paying = ada.order({ lupe: 1, eleni: 1 }).catch(() => 'cut off');
+    const paying = ada.order({ linda: 1, ellen: 1 }).catch(() => 'cut off');
     await new Promise(r => setTimeout(r, ms));
     await one.stop(true); await paying;
     const again = await start(port, { GRUBONIA_DATA: one.data });

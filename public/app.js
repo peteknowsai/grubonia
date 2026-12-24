@@ -291,7 +291,7 @@ document.addEventListener('click', e => {
   const link = e.target.closest('a[href]');
   if (link && !link.target && link.origin === location.origin && !e.metaKey && !e.ctrlKey && !e.shiftKey && e.button === 0) {
     e.preventDefault();
-    const start = $('#start'); if (start) S.form = { ...S.form, ...Object.fromEntries(new FormData(start)) }; // a look at Lupe's kitchen keeps your dish
+    const start = $('#start'); if (start) S.form = { ...S.form, ...Object.fromEntries(new FormData(start)) }; // a look at Linda's kitchen keeps your dish
     return void go(link.pathname + link.search);
   }
   const b = e.target.closest('button,input[data-do]');

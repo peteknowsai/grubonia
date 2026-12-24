@@ -10,12 +10,12 @@ export const SCENES: Record<string, string> = {
   quiet: 'A slow month, nobody fills up',
 };
 // Kept out of public/settings.js: a cook's phone and address are nobody else's business.
-const HOMES: Record<string, [phone: string, address: string]> = { lupe: ['970-555-0142', '14 Sample Lane'], eleni: ['970-555-0143', '27 Sample Lane'], noi: ['970-555-0144', '31 Sample Lane'], marisol: ['970-555-0145', '8 Sample Lane'], ben: ['970-555-0146', '52 Sample Lane'] };
+const HOMES: Record<string, [phone: string, address: string]> = { linda: ['970-555-0142', '14 Sample Lane'], ellen: ['970-555-0143', '27 Sample Lane'], nora: ['970-555-0144', '31 Sample Lane'], russ: ['970-555-0145', '8 Sample Lane'], ben: ['970-555-0146', '52 Sample Lane'] };
 const PASSWORD = 'sample-dinner';
-const NEIGHBORS = 'Ada Priya Sam June Theo Rosa Walt Imani Gus Lena Otis Mei Hank Nell Ravi Cora Abe Dot Felix Wren Ines Joan Kip Lou'.split(' ');
+const NEIGHBORS = 'Ada Paige Sam June Theo Ruth Walt Ivy Gus Lena Otis Meg Hank Nell Roy Cora Abe Dot Felix Wren Iris Joan Kip Lou'.split(' ');
 const SOLD: Record<string, Record<string, number>> = {
-  selling: { lupe: 26, eleni: 16, noi: 19, marisol: 24, ben: 9 },
-  quiet: { lupe: 11, eleni: 6, noi: 8, marisol: 9, ben: 4 },
+  selling: { linda: 26, ellen: 16, nora: 19, russ: 24, ben: 9 },
+  quiet: { linda: 11, ellen: 6, nora: 8, russ: 9, ben: 4 },
   papers: {},
 };
 

@@ -11,7 +11,7 @@ export const cartTotal = S => cartLines(S).reduce((a, l) => a + l.d.price * l.qt
 
 const HOW = [
   () => html`<span style="position:relative;display:block;width:210px;aspect-ratio:1;border-radius:50%;background:#fffdf6;box-shadow:inset 0 0 0 16px #e9e1cd">${st('dish-tamales', { r: -8, css: 'position:absolute;inset:14%;width:72%;height:72%' })}</span>`,
-  () => html`${st('cook-noi', { css: 'height:190px' })}<span style="width:100%">${bar(19, 20, 30)}<span>1 more and Noi cooks</span></span>`,
+  () => html`${st('cook-nora', { css: 'height:190px' })}<span style="width:100%">${bar(19, 20, 30)}<span>1 more and Nora cooks</span></span>`,
   () => html`${st('cook-ben', { css: 'height:170px' })}<span class="alert" style="width:100%">Swap your dish<br>or get your $17 back</span>`,
   () => st('grocery-bag', { r: 5, css: 'height:210px' }),
   () => st('bike', { r: -3, css: 'height:190px' })];
@@ -34,7 +34,7 @@ ${!dishes.length && html`<div class="tile" style="${paint(COLORS.newDish)};grid-
 <ol class="four">${four(J.do)}</ol><h3>${J.getTitle}</h3>
 <ul class="four">${four(J.get, -1)}</ul><p style="margin-bottom:24px">${J.money}</p><a class="btn" href="${me?.cook ? '/kitchen/papers' : '/cooks'}">${J.button}</a></section>
 <section class="tile law" style="${paint(COLORS.act)}"><h2>${A.title}</h2><p>${A.text}</p><ul class="four three">${four(A.steps)}</ul><p>${A.cap}</p></section>
-<section class="tile law" style="${paint(COLORS.legal)};--ti:${COLORS.cream}"><h2>${COPY.legal.title}</h2><p>${COPY.legal.text}</p><div class="duo">${st('cook-marisol', { r: -4 })}${st('dish-pupusas', { r: 5 })}</div></section></div>
+<section class="tile law" style="${paint(COLORS.legal)};--ti:${COLORS.cream}"><h2>${COPY.legal.title}</h2><p>${COPY.legal.text}</p><div class="duo">${st('cook-russ', { r: -4 })}${st('dish-pupusas', { r: 5 })}</div></section></div>
 <footer><p>${COPY.footer}</p><p style="margin-top:8px">${STATE.website}</p><nav class="foot" aria-label="You">${me ? html`${me.plate && html`<a class="link" href="/track">My dinner</a>`}${me.cook && html`<a class="link" href="/kitchen/sell">${me.cook.cook}’s kitchen</a>`}${me.rider && html`<a class="link" href="/ride">My ride</a>`}<button class="link" data-do="signOut">Sign out, ${me.name}</button>` : html`<a class="link" href="/sign-in">Sign in</a>`}</nav></footer></main>${
     me?.asked.length ? dock(html`<a class="btn" href="/track">${me.asked[0]}’s not cooking. You choose.</a>`)
       : count ? dock(html`<a class="btn" href="/plate">See my plate, ${usd(cartTotal(S))}</a>`)

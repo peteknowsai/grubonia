@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { start } from './help.mjs';
 
 const settings = JSON.parse(readFileSync(new URL('../wrangler.private.jsonc', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, ''));
-const EVERYTHING = ['/', '/dish/lupe', '/desk', '/api/town', '/api/desk', '/app.js', '/settings.js', '/style.css', '/s/dish-tamales.webp', '/fonts/caprasimo.woff2', '/index.html', '/robots.txt', '/nothing-here'];
+const EVERYTHING = ['/', '/dish/linda', '/desk', '/api/town', '/api/desk', '/app.js', '/settings.js', '/style.css', '/s/dish-tamales.webp', '/fonts/caprasimo.woff2', '/index.html', '/robots.txt', '/nothing-here'];
 /** Like a visit to the online address, so the test desk's "only on this Mac" rule is tried too. */
 const visit = (port, path, headers = {}, method = 'GET', body) => new Promise((ok, no) => {
   const r = request({ host: '127.0.0.1', port, path, method, headers: { host: 'grubonia-private.example', ...headers } }, res => { let t = ''; res.on('data', d => t += d); res.on('end', () => ok({ status: res.statusCode, headers: res.headers, text: t })); });
