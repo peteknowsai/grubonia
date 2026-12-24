@@ -38,11 +38,13 @@ export async function sendCode(t: Town, body: Row, from: string, url: URL) {
   const practice = SHOW_CODES === '1' && loopback(url.href) && loopback(CONVEX_URL ?? 'https://none');
   if (!practice && !(RESEND_API_KEY && MAIL_FROM)) throw new Oops('We can’t send email right now. Try again later.', 503);
   guardFrom(t, from);
-  // Looked at first, so being turned away never costs someone the code they have.
-  if (t.one("SELECT 1 FROM tries WHERE k='codes' AND n>=60")) throw new Oops('Too many tries. Wait an hour.', 429);
-  const code = sixDigits(), wait = await convex<number>(t, 'issue', { email, codeHash: await hashCode(t, email, code) });
+  // Everyone's codes together, so nobody can use us to flood strangers. Counted before anything's awaited, and given back if none was made.
+  // shortcut: a busy hour hits it too, raise it when Paonia does
+  limit(t, 'codes', 60, 60);
+  const code = sixDigits(); let wait = -1;
+  try { wait = await convex<number>(t, 'issue', { email, codeHash: await hashCode(t, email, code) }); }
+  finally { if (wait) t.all("UPDATE tries SET n=n-1 WHERE k='codes'"); }
   if (wait) throw new Oops(wait > 60 ? `That’s a lot of codes. Try again in ${Math.ceil(wait / 60)} minutes.` : `We just sent one. You can ask again in ${wait} seconds.`, 429);
-  limit(t, 'codes', Infinity, 60); // everyone's together, so nobody can use us to flood strangers. shortcut: a busy hour hits it too, raise it when Paonia does
   if (practice) return { practice: code };
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { authorization: 'Bearer ' + RESEND_API_KEY, 'content-type': 'application/json' },

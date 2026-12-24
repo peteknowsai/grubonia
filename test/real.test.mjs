@@ -121,8 +121,9 @@ test('nobody can use up someone else’s tries, or use us to flood people with c
   assert.equal((await app.person().raw('labels/cora/more')).status, 403);
   const early = (await app.person().ok('code', { email: 'early@example.com' })).practice;
   // Every one from somewhere new, so only the limit on everyone together can stop it.
-  let sent = 0, r; while ((r = await app.person().raw('code', { email: `f${sent}@example.com` }, { 'cf-connecting-ip': `10.0.0.${sent}` })).status === 200 && sent < 70) sent++;
-  assert.equal(r.error, 'Too many tries. Wait an hour.');
+  const all = await Promise.all(Array.from({ length: 70 }, (_, i) => app.person().raw('code', { email: `f${i}@example.com` }, { 'cf-connecting-ip': `10.0.0.${i}` })));
+  assert.ok(all.filter(r => r.status === 200).length < 60, 'all at once doesn’t get round it');
+  assert.equal(all.find(r => r.status !== 200).error, 'Too many tries. Wait an hour.');
   await new Promise(ok => setTimeout(ok, 30_500)); // past the wait between codes
   assert.equal((await app.person().raw('code', { email: 'early@example.com' })).status, 429);
   await app.person().ok('sign-in', { email: 'early@example.com', code: early });
