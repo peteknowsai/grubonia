@@ -173,8 +173,20 @@ async function act(job, form = '') {
 }
 
 /** For lists people tap down quickly: each tap waits its turn, so none is dropped while the last one saves. */
-let turn = Promise.resolve();
-const inTurn = job => { turn = turn.then(() => act(job)); };
+let turn = Promise.resolve(), waiting = 0;
+function inTurn(job) {
+  const who = S.town?.me?.id, behind = waiting++ > 0;
+  turn = turn.catch(() => {}).then(async () => {
+    try {
+      // Signed out, or someone else signed in, since the tap: it isn't theirs to finish.
+      if (place().a === 'sign-in' || S.town?.me?.id !== who) return;
+      const words = behind ? S.oops : '';
+      await act(job);
+      // An earlier tap that didn't save still says so.
+      if (words && !S.oops && place().a !== 'sign-in') notice(words);
+    } finally { waiting--; }
+  });
+}
 
 // ---- Buttons ----
 
@@ -247,7 +259,7 @@ const DO = {
   take: () => act(() => ask('ride/take', {})),
   got: d => inTurn(() => ask('ride/got', { cook: d.cook })),
   done: d => inTurn(() => ask('ride/done', { order: +d.order, undo: !!d.undo })),
-  missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && act(() => ask('ride/missed', { order: +d.order })),
+  missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && inTurn(() => ask('ride/missed', { order: +d.order })),
   print: () => print(),
   clock: () => act(() => ask('desk/clock', { to: 'next' })),
   scene: d => act(async () => { await ask('desk/start', { scene: d.scene }); S.cart = freshCart(); saveCart(); }),

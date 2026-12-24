@@ -95,17 +95,29 @@ const WALKS = {
     await p.route('**/api/kitchen/pack', async r => { await new Promise(ok => setTimeout(ok, 400)); await r.continue(); });
     await p.evaluate(() => [...document.querySelectorAll('[data-do=pack]')].slice(0, 2).forEach(b => b.click()));
     await p.waitForTimeout(1500); await p.unroute('**/api/kitchen/pack'); await p.reload(); await p.see('Pack the boxes.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
-    await p.snap('39-pack-390');
+    // Two more quick taps, and the first one goes wrong. How many reached the server?
+    const wrongFirst = async answer => { let sent = 0; await p.route('**/api/kitchen/pack', async r => { if (sent++) return r.continue(); await new Promise(ok => setTimeout(ok, 200)); await answer(r); }); await p.evaluate(() => [...document.querySelectorAll('[data-do=pack]:checked')].slice(0, 2).forEach(b => b.click())); await p.waitForTimeout(1200); await p.unroute('**/api/kitchen/pack'); return sent; };
+    const refuse = (status, error) => r => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
+    assert.equal(await wrongFirst(refuse(409, 'That one didn’t save.')), 2); await p.see('That one didn’t save.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 1);
+    await p.locator('[data-do=pack]:not(:checked)').first().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
+    assert.equal(await wrongFirst(refuse(401, 'Sign in first.')), 1); assert.equal(new URL(p.url()).pathname, '/sign-in');
+    const people = (await app.desk.ok('desk')).people, be = name => p.request.post('/api/desk/be', { headers: { origin: app.site }, data: { user: people.find(u => u.name.startsWith(name)).id } });
+    await p.goto('/kitchen/pack'); await p.see('Pack the boxes.'); assert.equal(await wrongFirst(async r => { await be('Ellen'); await r.continue(); }), 1, 'nothing is sent as the next person');
+    await p.be('Linda', '/kitchen/pack'); await p.see('Pack the boxes.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
+    await p.snap('39-pack-390'); await p.setViewportSize({ width: 1440, height: 900 }); await p.snap('39-pack-1440'); await p.setViewportSize(PHONE.viewport);
     for (const box of await p.locator('[data-do=pack]:not(:checked)').all().then(l => Promise.all(l.map(async b => p.locator(`[data-do=pack][data-line="${await b.getAttribute('data-line')}"]`))))) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-line="${o}"]`)?.checked, await box.getAttribute('data-line')); }
     await p.see('Bags are ready.'); await p.snap('40-bags-390');
     await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Linda/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
     while (await p.locator('[data-do=handed]:not([data-undo])').count()) { const n = await p.locator('[data-do=handed]:not([data-undo])').count(); await p.locator('[data-do=handed]:not([data-undo])').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]:not([data-undo])').length < n, n); }
     const one = r.locator('[data-do=done]:not([data-undo])'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, n); }
     await until(app.desk, '2027-06-06', 20, 30); await r.reload(); await r.see('Aim for'); await r.snap('41b-ride-past-goal-390'); // past the goal, nothing's blocked
-    const last = await one.count(); assert.ok(last); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, last);
+    const last = await one.count(); assert.ok(last);
     const gave = r.locator('[data-do=missed]'), had = await gave.count(); let asks; assert.ok(had);
-    r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.first().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Paige the money back for 2 × tamales?');
-    r.once('dialog', d => d.accept()); await gave.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=missed]').length < n, had);
+    r.once('dialog', d => { asks = d.message(); d.dismiss(); }); await gave.last().tap(); await r.waitForTimeout(300); assert.equal(await gave.count(), had); assert.equal(asks, 'Give Otis the money back for 2 × tamales?');
+    // Money back pressed while a hand-over is still saving: both happen.
+    await r.route('**/api/ride/done', async q => { await new Promise(ok => setTimeout(ok, 400)); await q.continue(); });
+    r.once('dialog', d => d.accept()); await r.evaluate(() => { document.querySelector('[data-do=done]:not([data-undo])').click(); [...document.querySelectorAll('[data-do=missed]')].at(-1).click(); });
+    await r.waitForFunction(n => document.querySelectorAll('[data-do=missed]').length === n - 2, had); await r.unroute('**/api/ride/done');
     await p.goto('/kitchen/earned'); await p.fill('[name=dollars]', '104'); await p.getByRole('button', { name: 'Save' }).tap(); await p.see('You kept'); await p.snap('42-earned-390');
     await until(app.desk, '2027-06-07', 9); await p.goto('/kitchen/earned'); await p.getByRole('button', { name: 'Cook again July 4' }).tap(); await p.see('20 short.');
     await p.goto('/desk'); await p.see('Every dollar adds up.');
