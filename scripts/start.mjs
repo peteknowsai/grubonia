@@ -2,7 +2,7 @@
 import { spawn } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { startAccounts } from './accounts.mjs';
 import { refuseLiveKeys } from '../src/payments.ts';
@@ -18,7 +18,7 @@ const accounts = real && await startAccounts(+port + 20000, secret), vars = real
 const app = spawn(root + 'node_modules/.bin/wrangler', ['dev', '--ip', '127.0.0.1', '--port', port, '--inspector-port', String(+port + 10000), ...Object.entries(vars).flatMap(([k, v]) => ['--var', `${k}:${v}`]), '--persist-to', data, '--show-interactive-dev-session=false', '--log-level', process.env.LOG || 'warn'],
   { cwd: root, stdio: ['ignore', 'inherit', 'inherit'], env: { ...process.env, WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true', WRANGLER_LOG_PATH: data + '/logs', CI: '1' } });
 for (const s of ['SIGINT', 'SIGTERM']) process.on(s, () => app.kill(s));
-app.on('exit', code => process.exit(code ?? 0));
+app.on('exit', code => { if (real && !process.env.GRUBONIA_DATA) rmSync(data, { recursive: true, force: true }); process.exit(code ?? 0); });
 
 const site = `http://localhost:${port}`;
 for (let i = 0; i < 120; i++) {

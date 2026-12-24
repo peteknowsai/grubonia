@@ -79,12 +79,12 @@ export const signOut = mutation({
   handler: async (ctx, { secret, secretHash }) => { guard(secret); const s = await sessionFor(ctx, secretHash); if (s) await ctx.db.delete(s._id); return null; },
 });
 
-/** Everything we hold here about the person signed in: their account, codes and every session. */
+/** Everything we hold here about someone: their account, codes and every session. Our server has checked it's them, and it works again if an answer was lost. */
 export const forget = mutation({
-  args: { secret: v.string(), secretHash: v.string() }, returns: v.null(),
-  handler: async (ctx, { secret, secretHash }) => {
+  args: { secret: v.string(), account: v.id('users') }, returns: v.null(),
+  handler: async (ctx, { secret, account }) => {
     guard(secret);
-    const u = await owner(ctx, secretHash);
+    const u = await ctx.db.get(account);
     if (!u) return null;
     for (const s of await ctx.db.query('authSessions').withIndex('by_user', q => q.eq('userId', u._id)).collect()) await ctx.db.delete(s._id);
     const code = await codeFor(ctx, u.email);

@@ -71,3 +71,46 @@ test('signing out ends the session itself, not just the cookie', async () => {
   await p.ok('sign-out', {}); p.cookie = cookie;
   assert.equal((await p.ok('town')).town.me, null);
 });
+
+const fault = f => fetch('http://127.0.0.1:28181/api/mutation', { method: 'POST', body: JSON.stringify({ fault: f }) });
+const soon = () => new Promise(ok => setTimeout(ok, 300));
+
+test('a slow or lost answer while leaving never touches anyone else, and never brings them back', async () => {
+  const cooks = async () => (await app.person().ok('town')).town.places.map(p => p.cook);
+  const kip = await join('kip@example.com'), twin = Object.assign(app.person(), { cookie: kip.cookie });
+  await fault({ forget: 'hold' });
+  const slow = kip.raw('leave', {}); await soon();
+  assert.ok(!(await cooks()).includes('Kip'), 'the place is free straight away');
+  await twin.raw('leave', {});
+  await join('ida@example.com', { dish: 'Bean pie', name: 'Ida Moss' });
+  await fault({ forget: 'send' }); await slow;
+  assert.ok((await cooks()).includes('Ida'), 'the next person, who got the same number, is still here');
+
+  const abe = await join('abe@example.com');
+  await fault({ forget: 'lose' });
+  assert.equal((await abe.raw('leave', {})).status, 409);
+  assert.ok(!(await cooks()).includes('Abe')); assert.equal((await abe.ok('town')).town.me, null);
+  const again = await join('abe@example.com', { dish: 'Abe stew', name: 'Abe Field' });
+  assert.equal((await cooks()).filter(c => c === 'Abe').length, 1); await again.ok('leave', {});
+
+  // The minute's memory starts at the first look, so this one asks Convex.
+  const out = await join('slow@example.com'); await fault({ who: 'hold' });
+  const look = out.raw('town'), cookie = out.cookie; await soon();
+  await fault({ who: undefined }); await Object.assign(app.person(), { cookie }).raw('sign-out', {});
+  await fault({ who: 'send' }); assert.equal((await look).town.me, null);
+  out.cookie = cookie; assert.equal((await out.ok('town')).town.me, null, 'signed out stays signed out');
+});
+
+test('nobody can use up someone else’s tries, or use us to flood people with codes', async () => {
+  const email = 'fern@example.com', { practice } = await app.person().ok('code', { email });
+  for (let i = 0; i < 12; i++) assert.equal((await app.person().raw('sign-in', { email, code: '12' })).status, 400);
+  await app.person().ok('sign-in', { email, code: practice });
+  assert.equal((await app.person().raw('labels/cora/more')).status, 403);
+  // Every one from somewhere new, so only the limit on everyone together can stop it.
+  let sent = 0, r; while ((r = await app.person().raw('code', { email: `f${sent}@example.com` }, { 'cf-connecting-ip': `10.0.0.${sent}` })).status === 200 && sent < 70) sent++;
+  assert.equal(r.error, 'Too many tries. Wait an hour.');
+  // One home's IPv6 addresses count together.
+  let last; for (let i = 0; i <= 60; i++) last = await app.person().raw('sign-in', { email, code: '1' }, { 'cf-connecting-ip': `2001:db8:0:1::${i.toString(16)}` });
+  assert.equal(last.error, 'Too many tries. Wait ten minutes.');
+  assert.equal((await app.person().raw('sign-in', { email, code: '1' }, { 'cf-connecting-ip': '2001:db8:0:2::1' })).status, 400);
+});

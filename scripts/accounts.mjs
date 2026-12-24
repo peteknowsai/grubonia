@@ -7,10 +7,17 @@ import schema from '../convex/schema.ts';
 export async function startAccounts(port, secret) {
   process.env.AUTH_SECRET = secret;
   const { api, createTest } = defineTestApp({ schema }).defineModules({ accounts }), db = createTest();
+  const faults = {}; // tests only: { who: 'hold' } keeps that answer back until it's 'send', and 'lose' does the job but drops the answer
   const server = createServer(async (req, res) => {
     let body = ''; for await (const c of req) body += c;
     const reply = o => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); };
-    try { const { path, args } = JSON.parse(body); reply({ status: 'success', value: await db.mutation(api.accounts[path.split(':')[1]], args) }); }
+    try { const { path, args, fault } = JSON.parse(body);
+      if (fault) { Object.assign(faults, fault); return reply({}); }
+      const name = path.split(':')[1], value = await db.mutation(api.accounts[name], args), how = faults[name];
+      if (how) delete faults[name];
+      if (how === 'lose') return res.destroy();
+      if (how === 'hold') while (faults[name] !== 'send') await new Promise(ok => setTimeout(ok, 20));
+      reply({ status: 'success', value }); }
     catch (e) { reply({ status: 'error', errorMessage: e.message }); }
   });
   await new Promise(ok => server.listen(port, '127.0.0.1', ok));

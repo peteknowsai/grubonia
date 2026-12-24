@@ -9,7 +9,10 @@ const CART = 'grubonia.plate', WHO = 'grubonia.who', $ = s => document.querySele
 const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', night: '', key: crypto.randomUUID() });
 const stored = () => { try { const c = JSON.parse(localStorage.getItem(CART)); return c?.items && c.menus && c.key ? c : null; } catch { return null; } };
 const readCart = () => stored() ?? freshCart();
-const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: {}, startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
+/** What they typed before going to look for their code. Phones reload a page left for the mail app. */
+const FORM = 'grubonia.form', readForm = () => { try { return JSON.parse(sessionStorage.getItem(FORM)) ?? {}; } catch { return {}; } };
+function keepForm(f) { S.form = f ?? {}; try { if (f) sessionStorage.setItem(FORM, JSON.stringify(f)); else sessionStorage.removeItem(FORM); } catch { /* private window: it lasts until a reload */ } }
+const S = { town: null, data: null, cart: readCart(), how: 0, q: 1, vegan: false, form: readForm(), startMin: MENU.min, oops: '', busy: false, copied: null, open: null, broken: '' };
 const saveCart = () => { try { localStorage.setItem(CART, JSON.stringify(S.cart)); } catch { /* private window: the plate lasts until the tab closes */ } };
 /** The plate as last saved by any tab, which this one may not have heard about yet. */
 const latest = () => { const c = stored(); return c ? { ...c, night: S.cart.night } : S.cart; };
@@ -36,7 +39,7 @@ async function ask(path, body, who = S.town?.me?.id ?? '') {
 }
 
 /** Clears what the last person typed and saw. */
-function forget() { $('#view').textContent = shown = ''; S.form = {}; }
+function forget() { $('#view').textContent = shown = ''; keepForm(); }
 
 // ---- Screens ----
 
@@ -180,7 +183,7 @@ async function act(job, form = '', y = scrollY) {
   sent = '';
   if (at !== location.pathname) return;
   const bad = wrong && $(`#view [data-form="${from}"] [name="${wrong}"]`);
-  if (bad) { bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'oops'); bad.focus({ preventScroll: true }); }
+  if (bad) { const words = $('.oops'); if (words) bad.closest('.field')?.before(words); bad.setAttribute('aria-invalid', 'true'); bad.setAttribute('aria-describedby', 'oops'); bad.focus({ preventScroll: true }); }
   else if (S.oops || document.activeElement === document.body) refocus(key);
   // A stop that moved in the list takes the keyboard with it, so keep it in sight. Not if they've scrolled on.
   if (key && y === scrollY && document.activeElement === $(`#view ${key}`)) document.activeElement.scrollIntoView({ block: 'nearest' });
@@ -256,14 +259,14 @@ const DO = {
   swap: d => act(() => ask('swap', { line: +d.line, cook: d.cook, menu: +d.menu, style: d.style })),
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
-  newCode: () => act(async () => { const r = await ask('code', { email: S.form.email }); S.form.practice = r.practice; say('We sent a new code.'); }),
-  leave: () => confirm(S.town.me?.cook ? 'Give up your place and take you off the list? We’ll delete what you gave us.' : 'Take you off the list? We’ll delete your email.') && act(async () => { await ask('leave', {}); newPerson(); S.form = {}; S.busy = false; await go('/'); }),
+  newCode: () => act(async () => { const r = await ask('code', { email: S.form.email }); keepForm({ ...S.form, practice: r.practice }); say('We sent a new code.'); }),
+  leave: () => confirm(S.town.me?.cook ? 'Give up your place and take you off the list? We’ll delete what you gave us.' : 'Take you off the list? We’ll delete your email.') && act(async () => { await ask('leave', {}); newPerson(); keepForm(); S.busy = false; await go('/'); }),
   tell: async () => { try { await navigator.clipboard.writeText(COPY.table.tell.replace('{site}', location.origin)); S.copied = 'tell'; say('Copied'); } catch { S.oops = 'Couldn’t copy here. Tell them about Grubonia yourself.'; } draw(); },
   signOut: () => act(async () => { await ask('sign-out', {}); newPerson(); S.cart = freshCart(); S.form = {}; saveCart(); }),
   again: () => location.reload(), // on the private copy, this is also what brings back the sign-in page
   startMin: d => { S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
-  applied: () => act(() => ask('kitchen/applied', {})),
-  meat: () => act(() => ask('kitchen/meat', {})),
+  applied: () => paper('applied', {}),
+  meat: () => paper('meat', {}),
   bank: d => d.down !== undefined ? act(() => ask('desk/bank', { down: d.down === '1' })) : act(async () => { const r = await ask('kitchen/bank', {}); if (r.url) location.href = r.url; }),
   open: () => act(async () => { await ask('kitchen/open', {}); S.busy = false; await go('/kitchen/sell'); }),
   min: d => numbers(+d.n, 0), cap: d => numbers(0, +d.n),
@@ -289,9 +292,9 @@ const said = key => { const n = S.cart.items[key] || 0, d = S.town.dishes.find(d
 
 const next = () => { const to = new URLSearchParams(location.search).get('to'); return to && /^\/(?!\/)/.test(to) ? to : '/'; };
 /** Sends a code, and keeps what they typed until it comes back. */
-const sendCode = f => act(async () => { S.form = { ...f }; const r = await ask('code', { email: f.email }); S.form = { ...f, practice: r.practice }; S.busy = false; await go('/code'); });
+const sendCode = f => act(async () => { S.form = { ...f }; const r = await ask('code', { email: f.email }); keepForm({ ...f, practice: r.practice }); S.busy = false; await go('/code'); });
 /** They're in: to their papers, or their chair if they're hungry or the places ran out. */
-async function settle(r) { S.form = {}; S.busy = false; await go(r.town.me.cook ? '/kitchen/papers' : '/chair'); if (r.full) notice('The last place just went. We saved you a chair.'); }
+async function settle(r) { keepForm(); S.busy = false; await go(r.town.me.cook ? '/kitchen/papers' : '/chair'); if (r.full) notice('The last place just went. We saved you a chair.'); }
 const FORMS = {
   hungry: sendCode, hello: sendCode,
   place: f => S.town.me ? act(async () => settle(await ask('place', f))) : sendCode(f),
@@ -315,7 +318,16 @@ const FORMS = {
   spent: f => act(() => ask('kitchen/spent', f), 'spent'),
   clock: f => act(() => ask('desk/clock', { date: f.date, hour: +f.hour })),
 };
-const paper = (name, body) => act(async () => { S.open = name; await ask('kitchen/' + name, body); S.open = null; }, name);
+/** Saves a paper, then takes them to the next one. */
+const paper = async (name, body) => {
+  let saved;
+  await act(async () => { if (name !== 'applied') S.open = name; await ask('kitchen/' + name, body); S.open = null; saved = true; }, name);
+  const h = $('#view h1');
+  if (!saved || S.oops || place().a !== 'kitchen' || !h) return;
+  say('Saved. ' + h.textContent);
+  const to = $('.paper[open] summary') ?? h;
+  to.focus({ preventScroll: true }); to.scrollIntoView({ block: 'center' });
+};
 async function newKitchen(who) {
   if (!S.form.dish) return go('/cooks');
   await ask('kitchen/dish', { dish: S.form.dish, min: S.startMin }, who);
@@ -324,7 +336,7 @@ async function newKitchen(who) {
 }
 
 // The plate says what they'd make, as they type it.
-document.addEventListener('input', e => { if (e.target.matches('[data-form=place] [name=dish]')) { const p = $('#place .plate p'); p.textContent = e.target.value || COPY.table.ask; p.toggleAttribute('data-long', p.textContent.length > 24); } });
+document.addEventListener('input', e => { if (e.target.matches('[data-form=place] [name=dish]')) { const p = $('#place .plate p'); p.textContent = e.target.value || COPY.table.ask; p.toggleAttribute('data-long', join.long(p.textContent)); } });
 
 // The tour is for looking: its buttons don't do anything but copy.
 const looking = name => place().a === 'see' && name !== 'copy';

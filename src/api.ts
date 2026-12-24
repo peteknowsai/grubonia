@@ -53,11 +53,22 @@ const whoIs = async (t: Town, req: Request) => {
 };
 /** Slows down guessing: eight tries a phone and sixty an address, every ten minutes. */
 export function guard(t: Town, phone: string, from: string) {
+  guardFrom(t, from);
+  limit(t, 'phone ' + phone, 8);
+}
+/** One home's IPv6 is a whole /64, so that counts as one address. */
+export const homeOf = (from: string) => {
+  if (!from.includes(':') || from.includes('.')) return from;
+  const [head, tail] = from.toLowerCase().split('::'), a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
+  return [...a, ...tail === undefined ? [] : Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b].slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':');
+};
+export function guardFrom(t: Town, from: string) {
   t.all('DELETE FROM tries WHERE until<?', Date.now());
-  for (const [k, most] of [['phone ' + phone, 8], ['from ' + from, 60]] as const) {
-    const { n } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n', k, Date.now() + 600_000)!;
-    if (n > most) throw new Oops('Too many tries. Wait ten minutes.', 429);
-  }
+  limit(t, 'from ' + homeOf(from), 60);
+}
+export function limit(t: Town, k: string, most: number, minutes = 10) {
+  const { n } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n', k, Date.now() + minutes * 60_000)!;
+  if (n > most) throw new Oops(`Too many tries. Wait ${minutes === 60 ? 'an hour' : 'ten minutes'}.`, 429);
 }
 
 // ---- What each person sees ----
@@ -163,7 +174,7 @@ function labels(t: Town, c: Row) {
   const m = menuOf(t, c), n = m ? t.one('SELECT * FROM nights WHERE id=?', m.night_id)! : t.night()!;
   const boxes = (style: string) => m && n.closed ? t.one("SELECT coalesce(sum(qty),0) n FROM lines WHERE menu_id=? AND status='paid' AND style=?", m.id, style)!.n as number : 0;
   const food = m ?? c, one = (style: string) => ({
-    style, count: boxes(style), dish: style === 'vegan' ? 'Vegan ' + food.dish : food.dish, made: n.date, ing: style === 'vegan' ? food.vegan_ing : food.ing,
+    style, count: boxes(style), dish: style === 'vegan' ? 'Vegan ' + food.dish : food.dish, made: t.real && !m ? '' : n.date, ing: style === 'vegan' ? food.vegan_ing : food.ing,
     full: c.full, county: COUNTY, phone: c.phone, number: c.reg_number,
   });
   return { cook: c.cook, ready: !!n.closed, day: longDay(n.date), labels: ['classic', ...(food.vegan_ing ? ['vegan'] : [])].map(one) };
@@ -382,7 +393,7 @@ export async function handle(t: Town, req: Request): Promise<Response> {
     if (path[0] === 'desk' && !t.privateCopy && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Oops('Nothing here.', 404);
     if (path[0] === 'desk') return Response.json(await desk(t, req.method, path[1] ?? '', body, headers, secure), { headers });
     // Before anything else is looked at: the real town only does what's on its list.
-    if (t.real && !REAL[req.method]?.includes(path[0] === 'labels' ? 'labels' : name)) throw new Oops('That isn’t open yet.', 403);
+    if (t.real && !REAL[req.method]?.includes(path[0] === 'labels' && path.length === 2 ? 'labels' : name)) throw new Oops('That isn’t open yet.', 403);
     let me = t.real ? await whoIsReal(t, req) : await whoIs(t, req), out: unknown;
     if (req.method === 'GET') {
       if (name === 'town') out = {};

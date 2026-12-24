@@ -1,7 +1,7 @@
 // The real town: people with real emails, kept in a database of their own. Accounts and sessions live in Convex (convex/).
 // Nobody can order or pay here. REAL below is everything the server will do.
 import { MENU, PLACES } from '../public/settings.js';
-import { emailOf, first, guard, newCook, nightView, random, sha, text, tokenOf } from './api.ts';
+import { emailOf, first, guardFrom, limit, newCook, nightView, random, sha, text, tokenOf } from './api.ts';
 import { Oops, type Row, type Town } from './town.ts';
 
 /** Anything not on this list is refused, so nothing real can be ordered, sold or charged until it's added here. */
@@ -37,9 +37,10 @@ export async function sendCode(t: Town, body: Row, from: string, url: URL) {
   const email = emailOf(body.email), { CONVEX_URL, SHOW_CODES, RESEND_API_KEY, MAIL_FROM } = t.settings;
   const practice = SHOW_CODES === '1' && loopback(url.href) && loopback(CONVEX_URL ?? 'https://none');
   if (!practice && !(RESEND_API_KEY && MAIL_FROM)) throw new Oops('We can’t send email right now. Try again later.', 503);
-  guard(t, email, from);
+  guardFrom(t, from);
   const code = sixDigits(), wait = await convex<number>(t, 'issue', { email, codeHash: await hashCode(t, email, code) });
   if (wait) throw new Oops(wait > 60 ? `That’s a lot of codes. Try again in ${Math.ceil(wait / 60)} minutes.` : `We just sent one. You can ask again in ${wait} seconds.`, 429);
+  limit(t, 'codes', 60, 60); // everyone's together, so nobody can use us to flood strangers. shortcut: a busy hour hits it too, raise it when Paonia does
   if (practice) return { practice: code };
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { authorization: 'Bearer ' + RESEND_API_KEY, 'content-type': 'application/json' },
@@ -66,14 +67,20 @@ export function takePlace(t: Town, me: Row, body: Row) {
 export async function enter(t: Town, body: Row, from: string) {
   const email = emailOf(body.email), code = String(body.code ?? '').replace(/\D/g, '');
   if (body.dish !== undefined) wanted(body); // before the code is used up
-  guard(t, email, from);
-  const token = random(), a = code.length === 6 ? await convex<Account | null>(t, 'verify', { email, codeHash: await hashCode(t, email, code), secretHash: await sha(token) }) : null;
+  guardFrom(t, from);
+  const token = random(), hash = await sha(token), was = ended;
+  let a = code.length === 6 ? await convex<Account | null>(t, 'verify', { email, codeHash: await hashCode(t, email, code), secretHash: hash }) : null;
+  if (a && was !== ended) a = await live(t, hash);
   if (!a) throw new Oops('That code didn’t work. Check it, or send a new one.', 400, { field: 'code' });
   const me = person(t, a);
   return { token, me: me.id as number, full: body.dish !== undefined && !takePlace(t, me, body) };
 }
 const person = (t: Town, a: Account): Row => t.one('SELECT * FROM users WHERE account=?', a.id) ?? t.one("INSERT INTO users(name, email, account, sample) VALUES('',?,?,0) RETURNING *", a.email, a.id)!;
 
+let ended = 0; // goes up whenever a session ends, so an answer already on its way can't bring it back
+async function live(t: Town, hash: string): Promise<Account | null> {
+  for (;;) { const was = ended, a = await convex<Account | null>(t, 'who', { secretHash: hash }); if (was === ended) return a; }
+}
 const known = new Map<string, { a: Account; until: number }>(); // a minute's memory, so an open page doesn't ask Convex every few seconds
 export async function whoIsReal(t: Town, req: Request) {
   const token = tokenOf(req);
@@ -81,7 +88,7 @@ export async function whoIsReal(t: Town, req: Request) {
   const hash = await sha(token), had = known.get(hash);
   if (had && had.until > Date.now()) return t.one('SELECT * FROM users WHERE account=?', had.a.id);
   known.delete(hash);
-  const a = await convex<Account | null>(t, 'who', { secretHash: hash });
+  const a = await live(t, hash);
   if (!a) return;
   if (known.size > 500) known.clear();
   known.set(hash, { a, until: Date.now() + 60_000 });
@@ -90,11 +97,18 @@ export async function whoIsReal(t: Town, req: Request) {
 export async function goodbye(t: Town, req: Request, me: Row | undefined, forget: boolean) {
   const token = tokenOf(req), hash = token && await sha(token);
   if (forget && !me) throw new Oops('Sign in first.', 401);
-  if (hash) await convex(t, forget ? 'forget' : 'signOut', { secretHash: hash });
-  if (hash) known.delete(hash);
-  if (!forget) return;
-  for (const [k, v] of known) if (v.a.id === me!.account) known.delete(k);
-  t.tx(() => { t.all('DELETE FROM cooks WHERE user_id=?', me!.id); t.all('DELETE FROM users WHERE id=?', me!.id); t.all('DELETE FROM tries WHERE k=?', 'phone ' + me!.email); });
+  // By account, never by user id: SQLite gives a deleted person's id to the next one.
+  const drop = () => {
+    ended++;
+    if (hash) known.delete(hash);
+    if (!forget) return;
+    for (const [k, v] of known) if (v.a.id === me!.account) known.delete(k);
+    t.tx(() => { t.all('DELETE FROM cooks WHERE user_id IN (SELECT id FROM users WHERE account=?)', me!.account); t.all('DELETE FROM users WHERE account=?', me!.account); });
+  };
+  drop(); // ours first, so losing Convex's answer can't leave a place nobody can give up
+  try { if (forget) await convex(t, 'forget', { account: me!.account }); else if (hash) await convex(t, 'signOut', { secretHash: hash }); }
+  catch (e) { throw forget ? new Oops('Your dish and papers are gone, but we couldn’t finish deleting your email. Try again in a minute.', 409) : e; }
+  finally { drop(); } // and again, for anything another tab put back meanwhile
 }
 
 /** What the real town's screens get. Strangers see a cook's first name and dish, which the form tells them. */

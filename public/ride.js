@@ -16,7 +16,7 @@ ${drops.length > 0 && html`<div><h2 class="h3">Drop-offs</h2>${drops.map(d => ht
 }
 
 /** Colorado wants its words where the food changes hands. */
-export const sign = S => html`${head(S.town.me?.cook ? '/kitchen/papers' : '/', S.town.me?.cook ? `${S.town.me.cook.cook}’s kitchen` : 'Grubonia')}<main><div class="app noprint" style="padding-bottom:20px"><h1>My door sign</h1><p style="margin-top:10px">Colorado wants this up wherever you hand out dinner.</p></div><div class="sign"><h2>Dinner’s here.</h2><p>${STATE.website}</p><p>${STATE.url}</p></div></main>${dock(html`<button class="btn" data-do="print">Print my sign</button>`)}`;
+export const sign = S => html`${head(S.town.me?.cook ? '/kitchen/papers' : '/', S.town.me?.cook ? `${S.town.me.cook.cook}’s kitchen` : 'Grubonia')}<main><div class="app noprint" style="padding-bottom:20px"><h1>My door sign</h1><p style="margin-top:10px">Colorado wants this up wherever you hand out dinner.</p></div><div class="sign"><h2>Dinner’s here.</h2><p>${STATE.website}</p><p style="font-size:.8em">${STATE.url}</p></div></main>${dock(html`<button class="btn" data-do="print">Print my sign</button>`)}`;
 
 export function labels(S) {
   const d = S.data, sheet = d.labels.flatMap(l => Array(l.count).fill(l));
