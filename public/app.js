@@ -172,6 +172,10 @@ async function act(job, form = '') {
   if (S.oops) $('.oops')?.scrollIntoView({ block: 'center' });
 }
 
+/** For lists people tap down quickly: each tap waits its turn, so none is dropped while the last one saves. */
+let turn = Promise.resolve();
+const inTurn = job => { turn = turn.then(() => act(job)); };
+
 // ---- Buttons ----
 
 const change = (key, n) => { S.oops = ''; const d = S.town.dishes.find(d => d.id === key.split(':')[0]); if (d && n > 0 && !eat.cartLines(S).some(l => l.d === d)) S.cart.menus[d.id] = d.menu; const v = (S.cart.items[key] || 0) + n; if (v > 0) S.cart.items[key] = v; else { delete S.cart.items[key]; if (d && !eat.cartLines(S).some(l => l.d === d)) delete S.cart.menus[d.id]; } trimCart(); saveCart(); };
@@ -238,11 +242,11 @@ const DO = {
     try { await navigator.clipboard.writeText(cook.posts(k)[+d.i][1]); S.copied = d.share ? 'share' : +d.i; say('Copied'); } catch { S.oops = 'Couldn’t copy here. Press and hold the words instead.'; }
     draw();
   },
-  pack: (d, el) => act(() => ask('kitchen/pack', { line: +d.line, packed: el.checked })),
-  handed: d => act(() => ask('kitchen/handed', { line: +d.line, undo: !!d.undo })),
+  pack: (d, el) => { const packed = el.checked; inTurn(() => ask('kitchen/pack', { line: +d.line, packed })); },
+  handed: d => inTurn(() => ask('kitchen/handed', { line: +d.line, undo: !!d.undo })),
   take: () => act(() => ask('ride/take', {})),
-  got: d => act(() => ask('ride/got', { cook: d.cook })),
-  done: d => act(() => ask('ride/done', { order: +d.order, undo: !!d.undo })),
+  got: d => inTurn(() => ask('ride/got', { cook: d.cook })),
+  done: d => inTurn(() => ask('ride/done', { order: +d.order, undo: !!d.undo })),
   missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && act(() => ask('ride/missed', { order: +d.order })),
   print: () => print(),
   clock: () => act(() => ask('desk/clock', { to: 'next' })),
