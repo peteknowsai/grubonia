@@ -32,7 +32,7 @@ Checked December 24, 2026. These are working notes, not legal advice.
 | Sign | A sign, card or placard with the short disclaimer where food is sold. CDPHE's excerpt says online sellers put it on their site too. | (3)(c), State |
 | Delivery | Straight from the producer to the person eating it, in Colorado only. Kept at temperature, moved once, two hours at most. | (2)(d), (2)(b)(III) |
 | Who can hand it over | "Producer" includes the cook's "designated representative". CDPHE describes that as someone who knows the food and can answer questions. | (9)(c), State |
-| Inspection | No routine inspection. The state or county can look after a complaint, a bad label or an illness. Fine up to $100, costs up to $1,000. Three strikes in a year ends hot and refrigerated sales. | (4) |
+| Inspection | No routine inspection. The state or county can look after a complaint, a bad label or an illness. Fine up to $100, plus up to $1,000 for the investigation. After an illness complaint, the cook can also be charged the direct cost of extra tests or training. Three strikes in a year ends hot and refrigerated sales. | (4) |
 | Insurance | Encouraged, not required. | (6) |
 
 ## What isn't clear

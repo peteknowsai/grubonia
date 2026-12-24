@@ -42,7 +42,7 @@ export const STATE = {
 
 export const COLORS = {
   masthead: '#f6c445', how: '#16302b', join: '#cdd3ff', act: '#bfe3d6', legal: '#23418c',
-  newDish: '#dceaf4', cook: '#f6c445', cream: '#fff6e0', ink: '#16302b',
+  newDish: '#dceaf4', cream: '#fff6e0', ink: '#16302b',
 };
 
 export const COPY = {

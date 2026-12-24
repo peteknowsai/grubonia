@@ -9,7 +9,6 @@ export const html = (s, ...v) => new Raw(s.reduce((a, x, i) => a + put(v[i - 1])
 export const usd = cents => { const d = Math.abs(cents) / 100; return (cents < 0 ? '−$' : '$') + (Number.isInteger(d) ? d.toLocaleString('en-US') : d.toFixed(2)); };
 export const about = cents => usd(Math.round(cents / 100) * 100);
 export const time = t => new Intl.DateTimeFormat('en-US', { timeZone: TZ, hour: 'numeric', minute: '2-digit' }).format(t);
-export const hour = s => { const [h, m] = s.split(':'); return `${h % 12 || 12}:${m}`; };
 
 /** A sticker. `css` is extra inline style from our own code, never from a person. */
 export const st = (name, { alt = '', cls = '', r = 0, css = '' } = {}) => html`<img class="st ${cls}" style="--r:${r}deg;${css}" src="/s/${name}.webp" alt="${alt}" draggable="false">`;

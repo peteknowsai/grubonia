@@ -3,7 +3,6 @@ import { MENU } from '/settings.js';
 import * as eat from '/eat.js';
 import * as cook from '/kitchen.js';
 import * as rider from '/ride.js';
-import { hour } from '/lib.js';
 
 const CART = 'grubonia.plate', WHO = 'grubonia.who', $ = s => document.querySelector(s);
 const freshCart = () => ({ items: {}, menus: {}, way: 'bike', slot: '6:00', night: '', key: crypto.randomUUID() });

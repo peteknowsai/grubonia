@@ -96,7 +96,7 @@ function plateStatus(o, n, tonight, current) {
   if (!current) return ['Hope it was good.', n.day, s];
   if (tonight && s < 3) return ['Dinner’s tonight.', `${o.slot}, ${bike ? 'by bike' : 'you pick it up'}`, s];
   return [...[['You’re in!', `${n.day}, ${o.slot}, ${bike ? 'by bike' : 'you pick it up'}`], ['One week to go.', o.lines.some(l => l.asking) ? '' : undecided.length ? `${undecided.join(' and ')} is a few plates short and deciding now.` : 'Everyone you picked is cooking.'],
-    ['Orders are closed.', 'Your cooks shop Saturday.'], ['Packed and hot.', `${n.day}, ${o.slot}`],
+    ['Orders are closed.', `${n.day}, ${o.slot}`], ['Packed and hot.', `${n.day}, ${o.slot}`],
     bike ? ['On the bike!', 'Almost there'] : ['Ready on the porch.', 'Come on by'], ['Dinner’s here.', 'Eat it hot']][s], s];
 }
 function alertBox(l, o, options, n) {

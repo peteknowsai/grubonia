@@ -90,7 +90,7 @@ const WALKS = {
     await p.goto('/kitchen/pack'); await p.see('You pack them Sunday, June 6.'); await p.snap('34-before-packing-390');
     await r.goto('/ride'); await r.see('Kitchens'); await r.snap('35-ride-saturday-390'); await r.getByText('26 labels').tap(); await r.see('26 boxes'); assert.equal(await r.locator('.sheet .label').count(), 26); await r.snap('36-labels-390');
     await r.pdf({ path: `${out}/labels-linda.pdf`, format: 'Letter' }).catch(() => {});
-    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Pack the boxes.'); await p.snap('39-pack-390');
+    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Pack the boxes.'); await p.see('Hot food 135°F or hotter, cold food 41°F or colder.'); await p.snap('39-pack-390');
     for (const box of await p.locator('[data-do=pack]').all()) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-line="${o}"]`)?.checked, await box.getAttribute('data-line')); }
     await p.see('Bags are ready.'); await p.snap('40-bags-390');
     await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Linda/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
