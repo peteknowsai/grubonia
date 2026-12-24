@@ -86,6 +86,13 @@ test('a slow or lost answer while leaving never touches anyone else, and never b
   await fault({ forget: 'send' }); await slow;
   assert.ok((await cooks()).includes('Ida'), 'the next person, who got the same number, is still here');
 
+  // A question left open in one tab can't be answered as the next person, even one with the same row.
+  const amy = await join('amy@example.com'), was = amy.in.town.me.id; await amy.ok('leave', {});
+  const beth = await join('beth@example.com');
+  assert.equal((await beth.raw('leave', {}, { 'x-who': was })).status, 409);
+  assert.equal((await beth.ok('town')).town.me.email, 'beth@example.com');
+  assert.equal((await beth.raw('leave', {}, { 'x-who': beth.in.town.me.id })).status, 200);
+
   const abe = await join('abe@example.com');
   await fault({ forget: 'lose' });
   assert.equal((await abe.raw('leave', {})).status, 409);
@@ -106,9 +113,13 @@ test('nobody can use up someone else’s tries, or use us to flood people with c
   for (let i = 0; i < 12; i++) assert.equal((await app.person().raw('sign-in', { email, code: '12' })).status, 400);
   await app.person().ok('sign-in', { email, code: practice });
   assert.equal((await app.person().raw('labels/cora/more')).status, 403);
+  const early = (await app.person().ok('code', { email: 'early@example.com' })).practice;
   // Every one from somewhere new, so only the limit on everyone together can stop it.
   let sent = 0, r; while ((r = await app.person().raw('code', { email: `f${sent}@example.com` }, { 'cf-connecting-ip': `10.0.0.${sent}` })).status === 200 && sent < 70) sent++;
   assert.equal(r.error, 'Too many tries. Wait an hour.');
+  await new Promise(ok => setTimeout(ok, 30_500)); // past the wait between codes
+  assert.equal((await app.person().raw('code', { email: 'early@example.com' })).status, 429);
+  await app.person().ok('sign-in', { email: 'early@example.com', code: early });
   // One home's IPv6 addresses count together.
   let last; for (let i = 0; i <= 60; i++) last = await app.person().raw('sign-in', { email, code: '1' }, { 'cf-connecting-ip': `2001:db8:0:1::${i.toString(16)}` });
   assert.equal(last.error, 'Too many tries. Wait ten minutes.');

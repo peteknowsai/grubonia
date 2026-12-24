@@ -32,7 +32,7 @@ export function signIn(S) {
 
 export function code(S) {
   if (!S.form.email) return signIn(S); // opened again after a reload
-  return html`${head('/', 'Grubonia')}<main class="app"><form class="gap" id="code" data-form="code">${oops(S.oops)}<h1>${S.form.practice ? 'Here’s your code.' : 'Check your email.'}</h1><p>${S.form.practice ? html`Practice run: it’s <b>${S.form.practice}</b>. Nothing was sent.` : html`We sent six digits to ${S.form.email}. They work for ten minutes.`}${S.form.dish && ' The place is yours once you type them in.'}</p>
+  return html`${head('/', 'Grubonia')}<main class="app"><form class="gap" id="code" data-form="code">${oops(S.oops)}<h1>${S.form.practice ? 'Here’s your code.' : 'Check your email.'}</h1><p>${S.form.practice ? html`Practice run: it’s <b>${S.form.practice}</b>. Nothing was sent.` : html`We sent six digits to ${S.form.email}. They work for ten minutes.`}${S.form.dish && !full(S) && ' If a place is still open, it’s yours.'}</p>
 <label class="field">Your code<input class="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label><nav class="foot" aria-label="Code"><button type="button" class="link" data-do="newCode">Send a new code</button><a class="link" href="${S.form.dish ? '/place' : '/sign-in'}">Use a different email</a></nav></form></main>${dock(html`<button class="btn" form="code" ${S.busy && html`disabled`}>Come on in</button>`)}`;
 }
 

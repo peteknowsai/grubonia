@@ -260,9 +260,9 @@ const DO = {
   back: d => act(() => ask('money-back', { line: +d.line })),
   backMoved: d => act(() => ask('money-back-moved', { order: +d.order })),
   newCode: () => act(async () => { const r = await ask('code', { email: S.form.email }); keepForm({ ...S.form, practice: r.practice }); say('We sent a new code.'); }),
-  leave: () => confirm(S.town.me?.cook ? 'Give up your place and take you off the list? We’ll delete what you gave us.' : 'Take you off the list? We’ll delete your email.') && act(async () => { await ask('leave', {}); newPerson(); keepForm(); S.busy = false; await go('/'); }),
+  leave: () => confirm(S.town.me?.cook ? 'Give up your place and take you off the list? We’ll delete what you gave us.' : 'Take you off the list? We’ll delete your email.') && act(async () => { try { await ask('leave', {}); } finally { newPerson(); } keepForm(); S.busy = false; await go('/'); }),
   tell: async () => { try { await navigator.clipboard.writeText(COPY.table.tell.replace('{site}', location.origin)); S.copied = 'tell'; say('Copied'); } catch { S.oops = 'Couldn’t copy here. Tell them about Grubonia yourself.'; } draw(); },
-  signOut: () => act(async () => { await ask('sign-out', {}); newPerson(); S.cart = freshCart(); S.form = {}; saveCart(); }),
+  signOut: () => act(async () => { try { await ask('sign-out', {}); } finally { newPerson(); } S.cart = freshCart(); S.form = {}; saveCart(); }),
   again: () => location.reload(), // on the private copy, this is also what brings back the sign-in page
   startMin: d => { S.startMin = Math.min(MENU.minHigh, Math.max(MENU.minLow, S.startMin + +d.n)); draw(); },
   applied: () => paper('applied', {}),

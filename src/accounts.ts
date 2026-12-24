@@ -38,9 +38,11 @@ export async function sendCode(t: Town, body: Row, from: string, url: URL) {
   const practice = SHOW_CODES === '1' && loopback(url.href) && loopback(CONVEX_URL ?? 'https://none');
   if (!practice && !(RESEND_API_KEY && MAIL_FROM)) throw new Oops('We can’t send email right now. Try again later.', 503);
   guardFrom(t, from);
+  // Looked at first, so being turned away never costs someone the code they have.
+  if (t.one("SELECT 1 FROM tries WHERE k='codes' AND n>=60")) throw new Oops('Too many tries. Wait an hour.', 429);
   const code = sixDigits(), wait = await convex<number>(t, 'issue', { email, codeHash: await hashCode(t, email, code) });
   if (wait) throw new Oops(wait > 60 ? `That’s a lot of codes. Try again in ${Math.ceil(wait / 60)} minutes.` : `We just sent one. You can ask again in ${wait} seconds.`, 429);
-  limit(t, 'codes', 60, 60); // everyone's together, so nobody can use us to flood strangers. shortcut: a busy hour hits it too, raise it when Paonia does
+  limit(t, 'codes', Infinity, 60); // everyone's together, so nobody can use us to flood strangers. shortcut: a busy hour hits it too, raise it when Paonia does
   if (practice) return { practice: code };
   const sent = await fetch('https://api.resend.com/emails', {
     method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(9000), headers: { authorization: 'Bearer ' + RESEND_API_KEY, 'content-type': 'application/json' },
@@ -111,12 +113,13 @@ export async function goodbye(t: Town, req: Request, me: Row | undefined, forget
   finally { drop(); } // and again, for anything another tab put back meanwhile
 }
 
-/** What the real town's screens get. Strangers see a cook's first name and dish, which the form tells them. */
+/** What the real town's screens get. People go by their account here, because row ids get used again.
+ *  Strangers see a cook's first name and dish, which the form tells them. */
 export function realTown(t: Town, me?: Row) {
   const cooks = t.all('SELECT id, user_id, cook, dish FROM cooks ORDER BY rowid');
   const own = me && cooks.find(c => c.user_id === me.id);
   return {
     real: true, now: t.now(), night: nightView(t.night()!), dishes: [], pay: 'off', cards: {}, private: t.privateCopy, places: cooks.map(c => ({ cook: c.cook, dish: c.dish, mine: c === own })),
-    me: me ? { id: me.id, name: me.name ? first(me.name) : '', email: me.email, address: '', card: '', rider: false, cook: own ? { id: own.id, cook: own.cook } : null, plate: false, asked: [] } : null,
+    me: me ? { id: me.account, name: me.name ? first(me.name) : '', email: me.email, address: '', card: '', rider: false, cook: own ? { id: own.id, cook: own.cook } : null, plate: false, asked: [] } : null,
   };
 }

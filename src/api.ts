@@ -406,7 +406,7 @@ export async function handle(t: Town, req: Request): Promise<Response> {
     } else if (req.method === 'POST') {
       // The screen says who it was drawn for. If someone else signed in since, on another tab, nothing happens in their name.
       const who = req.headers.get('x-who');
-      if (me && who !== null && who !== String(me.id) && !['code', 'sign-in', 'sign-out'].includes(name)) throw new Oops(`You’re signed in as ${first(me.name)} now. Take another look.`);
+      if (me && who !== null && who !== String(t.real ? me.account : me.id) && !['code', 'sign-in', 'sign-out'].includes(name)) throw new Oops(`You’re signed in as ${first(me.name) || me.email} now. Take another look.`);
       const from = req.headers.get('cf-connecting-ip') ?? '';
       if (t.real && name === 'code') out = await sendCode(t, body, from, url);
       else if (t.real && name === 'place') {
