@@ -99,6 +99,7 @@ export async function whoIsReal(t: Town, req: Request) {
 export async function goodbye(t: Town, req: Request, me: Row | undefined, forget: boolean) {
   const token = tokenOf(req), hash = token && await sha(token);
   if (forget && !me) throw new Oops('Sign in first.', 401);
+  if (!me) return; // nothing to end, and a stranger mustn't make everyone else's lookups start over
   // By account, never by user id: SQLite gives a deleted person's id to the next one.
   const drop = () => {
     ended++;

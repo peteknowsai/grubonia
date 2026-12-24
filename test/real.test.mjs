@@ -72,6 +72,12 @@ test('signing out ends the session itself, not just the cookie', async () => {
   assert.equal((await p.ok('town')).town.me, null);
 });
 
+test('a stranger signing out does nothing, so it can’t hold anyone else up', async () => {
+  await fault({ signOut: 'lose' });
+  await Object.assign(app.person(), { cookie: 'grubonia=' + 'a'.repeat(64) }).ok('sign-out', {});
+  await fault({ signOut: 'off' });
+});
+
 const fault = f => fetch('http://127.0.0.1:28181/api/mutation', { method: 'POST', body: JSON.stringify({ fault: f }) });
 const soon = () => new Promise(ok => setTimeout(ok, 300));
 
