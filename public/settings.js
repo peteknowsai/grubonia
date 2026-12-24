@@ -45,7 +45,21 @@ export const COLORS = {
   newDish: '#dceaf4', cream: '#fff6e0', ink: '#16302b',
 };
 
+/** The real town's five places: tile color, then ink if it isn't dark. */
+export const PLACES = [['#cdd3ff'], ['#23418c', '#fff6e0'], ['#bfe3d6'], ['#b2371f', '#fff6e0'], ['#f6c445']];
+
 export const COPY = {
+  table: {
+    title: 'Five plates to fill. One could be yours.',
+    full: 'Five plates, five cooks.',
+    when: 'Paonia, first Sunday of every month',
+    ask: 'What would you make?',
+    chair: 'We’ll email you when the first dinner opens.',
+    tell: 'Grubonia has five plates to fill in Paonia, and one could be yours. What do people always ask you to make? {site}',
+    footer: 'Made in home kitchens in Paonia.',
+  },
+  notAllowed: 'Colorado leaves these out: raw milk, alcohol, cannabis or CBD, home-canned low-acid food, food you ferment or pickle that has to stay cold, and food you smoke, cure or vacuum-pack to preserve it. Smoking for flavor is fine.',
+  classFacts: 'Colorado State University Extension teaches one online. About 3½ hours, about $50.',
   tagline: 'A taste of your town.',
   every: 'First Sunday of every month',
   start: 'Fill my plate',

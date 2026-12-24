@@ -304,12 +304,35 @@ const WALKS = {
     await card('pm_card_visa_chargeDeclined'); await add(p, 'linda'); await p.goto('/pay'); await sees(p, '1 × Tamales'); await q.goto('/plate'); await sees(q, 'Pay $15'); slow = await hold(p); await press(p); await slow.landed;
     await q.getByRole('button', { name: '6:30' }).click(); slow.go(); await sees(p, 'Your plate changed in another tab. That card didn’t go through. You weren’t charged.'); assert.equal(new URL(p.url()).pathname, '/plate'); assert.equal(await paid(), 11600);
   },
+  async 'real: five plates, a chair and a cook’s papers'(app) {
+    const p = await browser(app, PHONE), w = await browser(app, { viewport: { width: 1440, height: 900 } }), enter = async q => { await q.see('Here’s your code.'); await q.fill('[name=code]', (await q.locator('#code p b').textContent())); await q.getByRole('button', { name: 'Come on in' }).click(); };
+    await p.goto('/'); await p.see('Five plates to fill. One could be yours.'); assert.equal(await p.locator('.place').count(), 5); await p.snap('70-real-home-390'); await w.goto('/'); await w.see('Five plates to fill.'); await w.snap('70-real-home-1440');
+    await p.locator('.place').first().tap(); await p.see('This place could be yours.'); await p.fill('[name=dish]', 'Chicken and dumplings'); await p.fill('[name=name]', 'Walt Emery'); await p.fill('[name=email]', 'walt@example.com'); await p.snap('71-real-place-390');
+    await p.getByRole('button', { name: 'Send my code' }).tap(); await p.see('Here’s your code.'); await p.reload(); await p.see('If a place is still open, it’s yours.'); await p.snap('72-real-code-390');
+    await p.fill('[name=code]', '12'); await p.getByRole('button', { name: 'Come on in' }).tap(); await p.see('That code didn’t work.'); await enter(p);
+    await p.see('Let’s get you set.'); await p.see('Colorado leaves these out'); assert.equal(await p.locator('.tabs').count(), 0); await p.snap('73-real-papers-390');
+    await p.fill('[name=price]', '14'); await p.fill('[name=get]', 'One big bowl'); await p.fill('[name=ing]', 'Chicken, flour (wheat), butter (milk)'); await p.fill('[name=has]', 'Contains wheat and milk'); await p.getByRole('button', { name: 'Save' }).first().tap(); await p.see('About 3½ hours, about $50.'); await p.waitForFunction(() => document.activeElement?.matches('[data-paper=class] summary') && /^Saved/.test(document.querySelector('#say').textContent));
+    const today = await p.evaluate(() => fetch('/api/kitchen').then(r => r.json()).then(r => r.today)), save = q => p.locator(`[data-form=${q}] .btn:not(.alt)`).tap();
+    await p.fill('[data-form=class] [name=day]', today); await p.locator('[name=covers]').check(); await save('class'); await p.see('I’ve sent it in'); await p.locator('[data-do=applied]').tap(); await p.see('Waiting on Colorado.'); await p.snap('74-real-number-390');
+    assert.equal(await p.locator('[data-form=number] [name=day]').inputValue(), ''); await p.fill('[data-form=number] [name=day]', today); await p.fill('[name=number]', 'CF-1234'); await p.fill('[name=contact]', '970-527-1234'); await save('number'); await p.see('Your papers are done.'); await p.see('Registration CF-1234'); await p.see('Made on dinner day'); assert.equal(await p.getByRole('button', { name: /menu/ }).count(), 0); await p.snap('75-real-done-390');
+    await p.getByText('Print my door sign').tap(); await p.see('Dinner’s here.'); assert.equal(await p.evaluate(() => innerWidth), 390, 'the sign fits the phone'); await p.snap('76-sign-390');
+    await w.goto('/'); await w.see('Walt’s place'); await w.fill('[data-form=hungry] [name=email]', 'june@x'); await w.getByRole('button', { name: 'Save me a chair' }).click(); await w.see('That email doesn’t look right.'); assert.ok(await w.evaluate(() => { const o = document.querySelector('.oops').getBoundingClientRect(), f = document.activeElement.getBoundingClientRect(); return o.top >= 0 && f.bottom <= innerHeight && f.top - o.bottom < 80; }), 'the message is by the field'); await w.fill('[data-form=hungry] [name=email]', 'june@example.com'); await w.getByRole('button', { name: 'Save me a chair' }).click(); await w.see('Here’s your code.'); await w.snap('72-real-code-1440'); await enter(w); await w.see('You’ve got a chair.'); await w.see('1 of 5 places at the stove is taken.'); await w.snap('77-real-chair-1440');
+    await w.getByRole('button', { name: 'Tell a cook you know' }).click(); await w.locator('.dock').getByText('Copied, ready to paste').waitFor(); await w.getByText('I cook too').click(); await w.see('This place could be yours.'); assert.equal(await w.locator('[name=email]').count(), 0); await w.snap('71-real-place-1440');
+    await w.goto('/kitchen/papers'); await w.see('This place could be yours.'); await w.goto('/plate'); await w.see('Nothing on this plate.');
+    await w.goto('/chair');
+    // The answer gets lost after they're deleted: every tab still forgets them.
+    const tab = await w.context().newPage(); await tab.goto('/chair'); await tab.getByText('You’ve got a chair.').waitFor(); await fetch(`http://127.0.0.1:${+new URL(app.site).port + 20000}`, { method: 'POST', body: JSON.stringify({ fault: { forget: 'lose' } }) });
+    w.once('dialog', d => d.accept()); await w.getByRole('button', { name: 'Take me off the list' }).click(); await w.see('we couldn’t finish deleting your email'); await tab.getByText('Good to see you.').waitFor(); await tab.close(); await w.goto('/'); await w.see('Just hungry?');
+    await p.goto('/'); await p.see('Your place'); assert.equal(await p.locator('a.place').count(), 1); await p.snap('78-real-home-mine-390'); await p.getByRole('button', { name: 'Sign out, Walt' }).tap(); await p.see('Just hungry?');
+    await p.goto('/sign-in'); await p.see('Good to see you.'); await p.fill('[name=email]', 'walt@example.com'); await p.snap('79-real-sign-in-390');
+    await p.emulateMedia({ colorScheme: 'dark' }); await p.goto('/'); await p.see('Walt’s place'); await p.snap('70-real-home-dark-390');
+  },
 };
 
 const only = process.argv[3], names = Object.keys(WALKS).filter(n => !only || n.includes(only));
 const ends = await Promise.allSettled(names.map(async (n, i) => {
-  const app = await start(8151 + i);
-  try { await WALKS[n](app); assert.ok((await app.desk.ok('desk')).audit.ok, 'the books match'); console.log('✔', n); }
+  const real = n.startsWith('real'), app = await start(8151 + i, real ? { REAL: '1', PRIVATE: '' } : {});
+  try { await WALKS[n](app); if (!real) assert.ok((await app.desk.ok('desk')).audit.ok, 'the books match'); console.log('✔', n); }
   finally { await Promise.all((app.open ?? []).map(c => c.close())); await app.stop(); }
 }));
 await chrome.close();

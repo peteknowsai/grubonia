@@ -1,6 +1,7 @@
 node_modules/
 .wrangler/
 .data/
+.convex/
 .dev.vars*
 .env*
 .claude/

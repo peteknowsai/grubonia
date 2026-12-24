@@ -15,7 +15,7 @@ export type Row = Record<string, any>;
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
-CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT NOT NULL UNIQUE, salt TEXT, pass TEXT, address TEXT NOT NULL DEFAULT '',
+CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT UNIQUE, email TEXT, account TEXT UNIQUE, salt TEXT, pass TEXT, address TEXT NOT NULL DEFAULT '',
   customer TEXT NOT NULL DEFAULT '', card TEXT NOT NULL DEFAULT '', card_name TEXT NOT NULL DEFAULT '', rider INTEGER NOT NULL DEFAULT 0, sample INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, user_id INTEGER NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS tries(k TEXT PRIMARY KEY, n INTEGER NOT NULL, until INTEGER NOT NULL);
@@ -50,6 +50,9 @@ export class Town extends DurableObject<Env> {
   testDesk: boolean;
   /** The online copy only its owner can open. src/private.ts has already checked who's asking. */
   privateCopy: boolean;
+  /** Real people. No sample town, no test desk and no orders: see src/accounts.ts. */
+  real: boolean;
+  settings: Env;
   #filled: Promise<void> | undefined;
   pay: Payments;
   /** Payments under way right now. Anything mid-payment and not in here was cut off by a restart. */
@@ -60,7 +63,10 @@ export class Town extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     refuseLiveKeys(env as unknown as Row);
+    this.settings = env;
+    this.real = env.REAL_TOWN === '1';
     this.testDesk = env.TEST_DESK === '1';
+    if (this.real && this.testDesk) throw new Error('The real town can’t have a test desk.');
     this.privateCopy = !!env.ACCESS_AUD;
     this.pay = env.STRIPE_SECRET_KEY ? new StripePayments(env.STRIPE_SECRET_KEY) : new PretendPayments(this.bank());
     ctx.storage.sql.exec(SCHEMA);

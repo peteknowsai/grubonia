@@ -3,17 +3,18 @@ import { COUNTY, DISHES, LINKS, MENU, NIGHT, SAMPLES_ONLY } from '../public/sett
 import { desk } from './desk.ts';
 import { PRETEND_CARDS } from './pretend.ts';
 import { checkAt, chooseBy, closeAt, dateOf, longDay, monthName, nightAfter, shortDay } from './time.ts';
+import { REAL, enter, goodbye, realTown, sendCode, takePlace, whoIsReal } from './accounts.ts';
 import { Oops, launchDish, regEnds, type Row, type Town } from './town.ts';
 
 const enc = new TextEncoder();
 const hex = (b: ArrayBuffer | Uint8Array) => [...new Uint8Array(b as ArrayBuffer)].map(x => x.toString(16).padStart(2, '0')).join('');
-const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-const sha = async (s: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+export const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
+export const sha = async (s: string) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 export const hashPass = async (pass: string, salt: string) =>
   hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: 100_000 }, await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']), 256));
 export const newSalt = random;
 
-const text = (v: unknown, max: number, what = '', min = 1, field = '') => {
+export const text = (v: unknown, max: number, what = '', min = 1, field = '') => {
   const s = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : '';
   if (s.length < min || s.length > max) throw new Oops(what || 'Something’s missing.', 400, { field });
   return s;
@@ -28,7 +29,12 @@ const phoneOf = (v: unknown) => {
   if (SAMPLES_ONLY && !/^\d{3}55501\d\d$/.test(d)) throw new Oops('This is a practice run. Use a made-up 555-01 number, like 970-555-0123.', 400, { field: 'phone' });
   return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
 };
-const first = (name: string) => name.split(' ')[0];
+export const emailOf = (v: unknown) => {
+  const s = typeof v === 'string' ? v.trim().toLowerCase() : '';
+  if (s.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_`{|}~-]{1,64}@([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(s)) throw new Oops('That email doesn’t look right.', 400, { field: 'email' });
+  return s;
+};
+export const first = (name: string) => name.split(' ')[0];
 
 // ---- Sessions ----
 
@@ -37,20 +43,33 @@ const WEEK = 7 * 86_400_000;
 export async function signIn(t: Town, userId: number, secure: boolean) {
   const token = random();
   t.all('INSERT INTO sessions VALUES(?,?,?)', await sha(token), userId, Date.now() + WEEK);
-  return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${WEEK / 1000}${secure ? '; Secure' : ''}`;
+  return cookie(token, WEEK, secure);
 }
-const tokenOf = (req: Request) => req.headers.get('cookie')?.match(new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]{64})`))?.[1];
+const cookie = (token: string, ms: number, secure: boolean) => `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ms / 1000}${secure ? '; Secure' : ''}`;
+export const tokenOf = (req: Request) => req.headers.get('cookie')?.match(new RegExp(`(?:^|; )${COOKIE}=([0-9a-f]{64})`))?.[1];
 const whoIs = async (t: Town, req: Request) => {
   const token = tokenOf(req);
   return token ? t.one('SELECT u.* FROM users u JOIN sessions s ON s.user_id=u.id WHERE s.token=? AND s.expires>?', await sha(token), Date.now()) : undefined;
 };
 /** Slows down guessing: eight tries a phone and sixty an address, every ten minutes. */
-function guard(t: Town, phone: string, from: string) {
+export function guard(t: Town, phone: string, from: string) {
+  guardFrom(t, from);
+  limit(t, 'phone ' + phone, 8);
+}
+/** One home's IPv6 is a whole /64, so that counts as one address. */
+export const homeOf = (from: string) => {
+  if (!from.includes(':') || from.includes('.')) return from;
+  const [head, tail] = from.toLowerCase().split('::'), a = head ? head.split(':') : [], b = tail ? tail.split(':') : [];
+  return [...a, ...tail === undefined ? [] : Array(Math.max(0, 8 - a.length - b.length)).fill('0'), ...b].slice(0, 4).map(x => x.replace(/^0+(?=.)/, '')).join(':');
+};
+export function guardFrom(t: Town, from: string) {
   t.all('DELETE FROM tries WHERE until<?', Date.now());
-  for (const [k, most] of [['phone ' + phone, 8], ['from ' + from, 60]] as const) {
-    const { n } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n', k, Date.now() + 600_000)!;
-    if (n > most) throw new Oops('Too many tries. Wait ten minutes.', 429);
-  }
+  limit(t, 'from ' + homeOf(from), 60);
+}
+export function limit(t: Town, k: string, most: number, minutes = 10) {
+  const { n, until } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n, until', k, Date.now() + minutes * 60_000)!;
+  if (n > most) throw new Oops(`Too many tries. Wait ${minutes === 60 ? 'an hour' : 'ten minutes'}.`, 429);
+  return until as number;
 }
 
 // ---- What each person sees ----
@@ -156,7 +175,7 @@ function labels(t: Town, c: Row) {
   const m = menuOf(t, c), n = m ? t.one('SELECT * FROM nights WHERE id=?', m.night_id)! : t.night()!;
   const boxes = (style: string) => m && n.closed ? t.one("SELECT coalesce(sum(qty),0) n FROM lines WHERE menu_id=? AND status='paid' AND style=?", m.id, style)!.n as number : 0;
   const food = m ?? c, one = (style: string) => ({
-    style, count: boxes(style), dish: style === 'vegan' ? 'Vegan ' + food.dish : food.dish, made: n.date, ing: style === 'vegan' ? food.vegan_ing : food.ing,
+    style, count: boxes(style), dish: style === 'vegan' ? 'Vegan ' + food.dish : food.dish, made: t.real && !m ? '' : n.date, ing: style === 'vegan' ? food.vegan_ing : food.ing,
     full: c.full, county: COUNTY, phone: c.phone, number: c.reg_number,
   });
   return { cook: c.cook, ready: !!n.closed, day: longDay(n.date), labels: ['classic', ...(food.vegan_ing ? ['vegan'] : [])].map(one) };
@@ -219,6 +238,12 @@ async function setCard(t: Town, me: Row, token: unknown) {
   t.all('UPDATE users SET customer=?, card=?, card_name=? WHERE id=?', saved.customer, saved.card, PRETEND_CARDS[token].split(', ')[1], me.id);
 }
 
+export function newCook(t: Town, me: Row, dish: string, min: number) {
+  const base = first(me.name).toLowerCase().replace(/[^a-z]/g, '') || 'cook';
+  let id = base, i = 2; while (t.one('SELECT 1 FROM cooks WHERE id=?', id) || DISHES.some(d => d.id === id)) id = `${base}-${i++}`;
+  t.all('INSERT INTO cooks(id, user_id, cook, full, phone, address, dish, min, cap, sample) VALUES(?,?,?,?,?,?,?,?,?,?)', id, me.id, first(me.name), me.name, me.phone, me.address, dish, min, Math.round(min * 1.5), t.real ? 0 : 1);
+}
+
 const GET: Record<string, (a: Ask) => unknown> = {
   track: a => track(a.t, a.me),
   kitchen: async a => {
@@ -255,12 +280,10 @@ const POST: Record<string, (a: Ask) => unknown> = {
     const { t, me, body } = a, had = t.one('SELECT * FROM cooks WHERE user_id=?', me.id);
     if (had && t.one("SELECT 1 FROM menus m JOIN nights n ON n.id=m.night_id WHERE m.cook_id=? AND n.done=0 AND m.status!='off'", had.id)) throw new Oops('Your dish is set until this dinner’s done.');
     const dish = text(body.dish, 40, 'What’s the dish called?');
+    if (!had && t.real) throw new Oops('Take a place first.', 403);
     if (!had) {
       if (!me.address) throw new Oops('Add your kitchen’s address first.', 400);
-      const base = first(me.name).toLowerCase().replace(/[^a-z]/g, '') || 'cook';
-      let id = base, i = 2; while (t.one('SELECT 1 FROM cooks WHERE id=?', id) || DISHES.some(d => d.id === id)) id = `${base}-${i++}`;
-      const min = whole(body.min ?? MENU.min, MENU.minLow, MENU.minHigh);
-      t.all('INSERT INTO cooks(id, user_id, cook, full, phone, address, dish, min, cap) VALUES(?,?,?,?,?,?,?,?,?)', id, me.id, first(me.name), me.name, me.phone, me.address, dish, min, Math.round(min * 1.5));
+      newCook(t, me, dish, whole(body.min ?? MENU.min, MENU.minLow, MENU.minHigh));
       return;
     }
     // The dollar limits here keep a year of dinners under the state's $150,000: 12 x 100 plates x $60 is $72,000.
@@ -278,10 +301,12 @@ const POST: Record<string, (a: Ask) => unknown> = {
   'kitchen/number': a => {
     const c = cookOf(a), number = text(a.body.number, 40, 'Type the number Colorado gave you.').toUpperCase(), day = text(a.body.day, 10);
     if (!c.class_on) throw new Oops('The class comes first. Colorado asks for its certificate.');
-    if (SAMPLES_ONLY && !/^SAMPLE-[A-Z0-9-]{1,30}$/.test(number)) throw new Oops('This is a practice run. Use a made-up number, like SAMPLE-0123.', 400, { field: 'number' });
+    if (a.t.real && /^SAMPLE/.test(number)) throw new Oops('Type the number Colorado gave you.', 400, { field: 'number' });
+    const contact = a.t.real ? text(a.body.contact, 60, 'Colorado wants a phone or an email on your label.', 5, 'contact') : c.phone;
+    if (!a.t.real && SAMPLES_ONLY && !/^SAMPLE-[A-Z0-9-]{1,30}$/.test(number)) throw new Oops('This is a practice run. Use a made-up number, like SAMPLE-0123.', 400, { field: 'number' });
     if (!/^\d{4}-\d\d-\d\d$/.test(day) || day > dateOf(a.t.now())) throw new Oops('When did you register?', 400, { field: 'day' });
     if (regEnds(day) <= paperDate(a.t, c)) throw new Oops('That one runs out before dinner. Renew it with Colorado first.', 400, { field: 'day' });
-    a.t.all('UPDATE cooks SET reg_number=?, reg_on=?, applied=1 WHERE id=?', number, day, c.id);
+    a.t.all('UPDATE cooks SET reg_number=?, reg_on=?, phone=?, applied=1 WHERE id=?', number, day, contact, c.id);
   },
   'kitchen/meat': a => { a.t.all('UPDATE cooks SET meat_ok=1 WHERE id=? AND meat=1', cookOf(a).id); },
   'kitchen/bank': async a => {
@@ -368,7 +393,9 @@ export async function handle(t: Town, req: Request): Promise<Response> {
     const secure = url.protocol === 'https:';
     if (path[0] === 'desk' && !t.privateCopy && !['localhost', '127.0.0.1'].includes(url.hostname)) throw new Oops('Nothing here.', 404);
     if (path[0] === 'desk') return Response.json(await desk(t, req.method, path[1] ?? '', body, headers, secure), { headers });
-    let me = await whoIs(t, req), out: unknown;
+    // Before anything else is looked at: the real town only does what's on its list.
+    if (t.real && !REAL[req.method]?.includes(path[0] === 'labels' && path.length === 2 ? 'labels' : name)) throw new Oops('That isn’t open yet.', 403);
+    let me = t.real ? await whoIsReal(t, req) : await whoIs(t, req), out: unknown;
     if (req.method === 'GET') {
       if (name === 'town') out = {};
       else {
@@ -380,9 +407,21 @@ export async function handle(t: Town, req: Request): Promise<Response> {
     } else if (req.method === 'POST') {
       // The screen says who it was drawn for. If someone else signed in since, on another tab, nothing happens in their name.
       const who = req.headers.get('x-who');
-      if (me && who !== null && who !== String(me.id) && name !== 'sign-in' && name !== 'sign-out') throw new Oops(`You’re signed in as ${first(me.name)} now. Take another look.`);
-      if (name === 'sign-up' || name === 'sign-in') {
-        const from = req.headers.get('cf-connecting-ip') ?? '';
+      if (me && who !== null && who !== String(t.real ? me.account : me.id) && !['code', 'sign-in', 'sign-out'].includes(name)) throw new Oops(`You’re signed in as ${first(me.name) || me.email} now. Take another look.`);
+      const from = req.headers.get('cf-connecting-ip') ?? '';
+      if (t.real && name === 'code') out = await sendCode(t, body, from, url);
+      else if (t.real && name === 'place') {
+        if (!me) throw new Oops('Sign in first.', 401);
+        out = { full: !takePlace(t, me, body) };
+        me = t.one('SELECT * FROM users WHERE id=?', me.id);
+      } else if (t.real && name === 'sign-in') {
+        const r = await enter(t, body, from);
+        me = t.one('SELECT * FROM users WHERE id=?', r.me); out = { full: r.full };
+        headers.set('set-cookie', cookie(r.token, 90 * 86_400_000, secure));
+      } else if (t.real && (name === 'leave' || name === 'sign-out')) {
+        await goodbye(t, req, me, name === 'leave');
+        headers.set('set-cookie', cookie('', 0, secure)); me = undefined;
+      } else if (name === 'sign-up' || name === 'sign-in') {
         me = name === 'sign-up' ? await signUp(t, body, from) : await checkPassword(t, body, from);
         headers.set('set-cookie', await signIn(t, me.id, secure));
       } else if (name === 'sign-out') {
@@ -399,7 +438,7 @@ export async function handle(t: Town, req: Request): Promise<Response> {
         me = t.one('SELECT * FROM users WHERE id=?', me.id);
       }
     } else throw new Oops('Nothing here.', 405);
-    return Response.json({ ...(out as object ?? {}), town: town(t, me) }, { headers });
+    return Response.json({ ...(out as object ?? {}), town: t.real ? realTown(t, me) : town(t, me) }, { headers });
   } catch (e) {
     if (e instanceof Oops) return Response.json({ error: e.message, ...e.more }, { status: e.status, headers });
     console.error(e);

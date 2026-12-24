@@ -9,4 +9,13 @@ interface Env {
   ACCESS_ISSUER?: string;
   ACCESS_AUD?: string;
   OWNER_EMAIL?: string;
+  /** '1' makes this the real town (src/accounts.ts): real emails, no sample people, no test desk, no orders. */
+  REAL_TOWN?: string;
+  CONVEX_URL?: string;
+  /** Shared with Convex. A secret, 32 characters or more. */
+  AUTH_SECRET?: string;
+  RESEND_API_KEY?: string;
+  MAIL_FROM?: string;
+  /** '1' shows codes on the screen instead of emailing them. Only works on this Mac. */
+  SHOW_CODES?: string;
 }

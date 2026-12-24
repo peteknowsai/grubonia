@@ -37,6 +37,21 @@ The screens in `public/` are plain JavaScript.
 
 **Test payments only.** The app won't start if it finds a live Stripe key. To use Stripe's test mode, put a test key in `.dev.vars` as `STRIPE_SECRET_KEY`. That adapter has not been run against Stripe yet.
 
+## The real town
+
+Real people never share a database with the sample town. `REAL_TOWN=1` gives them their own, with no sample people and no test desk, and `src/accounts.ts` lists the only things its server will do. Ordering and payments aren't on the list.
+
+`npm run real` runs it on this Mac. Codes show on the screen, nothing is emailed, and everyone is forgotten when it stops.
+
+People sign in with a six-digit code. Accounts and sessions are in Convex (`convex/`). Dishes and papers are in the town's own database. "Take me off the list" and "Give up my place" delete both.
+
+It isn't online. To open it, after Pete says so:
+
+1. Make its Convex project and set `AUTH_SECRET` there, 32 random bytes in hex.
+2. Give it a web address, and verify that address with Resend.
+3. Make a Worker for it with `REAL_TOWN=1`, `CONVEX_URL` and `MAIL_FROM`, and the secrets `AUTH_SECRET` and `RESEND_API_KEY`. Never set `TEST_DESK` or `SHOW_CODES`.
+4. Before orders are ever added to its list: real payments, and someone looking up every cook's registration number.
+
 ## The private online copy
 
 https://grubonia-private.peteknowsai.workers.dev, for Pete only, with the same sample town and pretend money.
