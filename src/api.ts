@@ -163,12 +163,12 @@ function labels(t: Town, c: Row) {
 }
 
 const rideOf = (t: Town) => t.night()!;
+const listed = (ls: Row[]) => ls.map(l => `${l.qty} × ${l.style === 'vegan' ? 'vegan ' : ''}${shortName({ id: l.cook_id, dish: l.dish }).toLowerCase()}`).join(', ');
 function ride(t: Town, me: Row) {
   const n = rideOf(t), mine = n.rider_id === me.id;
   const base = { night: nightView(n), mine, taken: !!n.rider_id && !mine, tonight: dateOf(t.now()) === n.date };
   if (!mine || !n.closed) return { ...base, cooks: [], drops: [] };
-  const lines = t.all("SELECT l.*, m.cook_id, c.cook, m.dish, c.address kitchen, o.slot, o.address, o.way, u.name FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id JOIN orders o ON o.id=l.order_id JOIN users u ON u.id=o.user_id WHERE m.night_id=? AND l.status='paid' ORDER BY o.slot, o.id", n.id);
-  const boxes = (ls: Row[]) => ls.map(l => `${l.qty} × ${l.style === 'vegan' ? 'vegan ' : ''}${shortName({ id: l.cook_id, dish: l.dish }).toLowerCase()}`).join(', ');
+  const lines = t.all("SELECT l.*, m.cook_id, c.cook, m.dish, c.address kitchen, o.slot, o.address, o.way, u.name FROM lines l JOIN menus m ON m.id=l.menu_id JOIN cooks c ON c.id=m.cook_id JOIN orders o ON o.id=l.order_id JOIN users u ON u.id=o.user_id WHERE m.night_id=? AND l.status='paid' ORDER BY o.slot, o.id, l.id", n.id);
   const bike = lines.filter(l => l.way === 'bike'), group = (rows: Row[], k: string) => [...Map.groupBy(rows, l => l[k]).values()];
   return {
     ...base,
@@ -181,7 +181,7 @@ function ride(t: Town, me: Row) {
       return {
         // The address goes away once dinner's handed over.
         id: ls[0].order_id, name: first(ls[0].name), address: done ? '' : ls[0].address, slot: ls[0].slot, done, out, wait: [...new Set(ls.filter(l => !l.out_at).map(l => l.cook))],
-        by: Number.isFinite(by) ? by : null, what: boxes(ls), aboard: boxes(ls.filter(l => l.out_at && !l.done_at)),
+        by: Number.isFinite(by) ? by : null, what: listed(ls), aboard: listed(ls.filter(l => l.out_at && !l.done_at)),
       };
     }).sort((a, b) => Number(a.done) - Number(b.done) || Number(b.out) - Number(a.out)),
   };
@@ -206,7 +206,7 @@ const riding = (a: Ask) => {
   return n;
 };
 const dropLines = (t: Town, nightId: number, orderId: unknown) => {
-  const ls = t.all("SELECT l.* FROM lines l JOIN orders o ON o.id=l.order_id WHERE o.id=? AND o.night_id=? AND o.way='bike' AND l.status='paid'", whole(orderId, 1, 1e12), nightId);
+  const ls = t.all("SELECT l.*, m.cook_id, m.dish FROM lines l JOIN menus m ON m.id=l.menu_id JOIN orders o ON o.id=l.order_id WHERE o.id=? AND o.night_id=? AND o.way='bike' AND l.status='paid' ORDER BY l.id", whole(orderId, 1, 1e12), nightId);
   if (!ls.length) throw new Oops('We can’t find that one.', 404);
   return ls;
 };
@@ -327,6 +327,8 @@ const POST: Record<string, (a: Ask) => unknown> = {
   'ride/missed': a => {
     const ls = dropLines(a.t, riding(a).id, a.body.order).filter(l => l.out_at && !l.done_at);
     if (!ls.length) throw new Oops('That one isn’t on your bike.');
+    // Only what the rider agreed to: another dish may have been picked up since.
+    if (a.body.what !== listed(ls)) throw new Oops('What’s on your bike changed. Look again, and nobody got money back yet.');
     a.t.tx(() => ls.forEach(l => a.t.refundLine(l.id, 'not delivered')));
   },
 };

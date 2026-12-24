@@ -87,14 +87,15 @@ const WALKS = {
     await p.be('Linda', '/kitchen/sell'); await p.snap('32-sell-on-390'); await p.goto('/kitchen/pack'); await p.see('26 plates so far.');
     await r.be('Remy'); await r.see('Ride Sunday'); await r.snap('33-ride-offer-390'); await r.getByRole('button', { name: 'I’ll ride' }).tap(); await r.see('You’re riding.');
     await until(app.desk, '2027-06-05', 9);
+    const n = await browser(app, PHONE); await n.be('Ben', '/kitchen/pack'); await n.see('Not this month.'); await n.snap('34b-not-this-month-390');
     await p.goto('/kitchen/pack'); await p.see('You pack them Sunday, June 6.'); await p.snap('34-before-packing-390');
     await r.goto('/ride'); await r.see('Kitchens'); await r.snap('35-ride-saturday-390'); await r.getByText('26 labels').tap(); await r.see('26 boxes'); assert.equal(await r.locator('.sheet .label').count(), 26); await r.snap('36-labels-390');
     await r.pdf({ path: `${out}/labels-linda.pdf`, format: 'Letter' }).catch(() => {});
-    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see('Pack the boxes.'); await p.see('Hot food 135°F or hotter, cold food 41°F or colder.');
+    await until(app.desk, '2027-06-06', 14); await p.reload(); await p.see(/box(es)? to go\.$/); await p.see('26 boxes to go.'); await p.see('Keep hot food at 135°F or hotter, and cold food at 41°F or colder.');
     // Two quick ticks while the first is still saving: both stick.
     await p.route('**/api/kitchen/pack', async r => { await new Promise(ok => setTimeout(ok, 400)); await r.continue(); });
     await p.evaluate(() => [...document.querySelectorAll('[data-do=pack]')].slice(0, 2).forEach(b => b.click()));
-    await p.waitForTimeout(1500); await p.unroute('**/api/kitchen/pack'); await p.reload(); await p.see('Pack the boxes.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
+    await p.waitForTimeout(1500); await p.unroute('**/api/kitchen/pack'); await p.reload(); await p.see(/box(es)? to go\.$/); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
     // Two more quick taps, and the first one goes wrong. How many reached the server?
     const wrongFirst = async answer => { let sent = 0; await p.route('**/api/kitchen/pack', async r => { if (sent++) return r.continue(); await new Promise(ok => setTimeout(ok, 200)); await answer(r); }); await p.evaluate(() => [...document.querySelectorAll('[data-do=pack]:checked')].slice(0, 2).forEach(b => b.click())); await p.waitForTimeout(1200); await p.unroute('**/api/kitchen/pack'); return sent; };
     const refuse = (status, error) => r => r.fulfill({ status, contentType: 'application/json', body: JSON.stringify({ error }) });
@@ -102,11 +103,11 @@ const WALKS = {
     await p.locator('[data-do=pack]:not(:checked)').first().tap(); await p.waitForFunction(() => document.querySelectorAll('[data-do=pack]:checked').length === 2 && !document.querySelector('.oops'));
     assert.equal(await wrongFirst(refuse(401, 'Sign in first.')), 1); assert.equal(new URL(p.url()).pathname, '/sign-in');
     const people = (await app.desk.ok('desk')).people, be = name => p.request.post('/api/desk/be', { headers: { origin: app.site }, data: { user: people.find(u => u.name.startsWith(name)).id } });
-    await p.goto('/kitchen/pack'); await p.see('Pack the boxes.'); assert.equal(await wrongFirst(async r => { await be('Ellen'); await r.continue(); }), 1, 'nothing is sent as the next person');
-    await p.be('Linda', '/kitchen/pack'); await p.see('Pack the boxes.'); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
+    await p.goto('/kitchen/pack'); await p.see(/box(es)? to go\.$/); assert.equal(await wrongFirst(async r => { await be('Ellen'); await r.continue(); }), 1, 'nothing is sent as the next person');
+    await p.be('Linda', '/kitchen/pack'); await p.see(/box(es)? to go\.$/); assert.equal(await p.locator('[data-do=pack]:checked').count(), 2);
     await p.snap('39-pack-390'); await p.setViewportSize({ width: 1440, height: 900 }); await p.snap('39-pack-1440'); await p.setViewportSize(PHONE.viewport);
     for (const box of await p.locator('[data-do=pack]:not(:checked)').all().then(l => Promise.all(l.map(async b => p.locator(`[data-do=pack][data-line="${await b.getAttribute('data-line')}"]`))))) { await box.tap(); await p.waitForFunction(o => document.querySelector(`[data-do=pack][data-line="${o}"]`)?.checked, await box.getAttribute('data-line')); }
-    await p.see('Bags are ready.'); await p.snap('40-bags-390');
+    await p.see('Boxes are ready.'); await p.snap('40-bags-390');
     await r.goto('/ride'); await r.getByRole('button', { name: /^Got .* from Linda/ }).tap(); await r.waitForTimeout(400); await r.snap('41-ride-out-390');
     while (await p.locator('[data-do=handed]:not([data-undo])').count()) { const n = await p.locator('[data-do=handed]:not([data-undo])').count(); await p.locator('[data-do=handed]:not([data-undo])').first().tap(); await p.waitForFunction(n => document.querySelectorAll('[data-do=handed]:not([data-undo])').length < n, n); }
     const one = r.locator('[data-do=done]:not([data-undo])'); if (await one.count()) { const n = await one.count(); await one.first().tap(); await r.waitForFunction(n => document.querySelectorAll('[data-do=done]:not([data-undo])').length < n, n); }

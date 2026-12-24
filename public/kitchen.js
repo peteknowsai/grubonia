@@ -74,15 +74,17 @@ ${off && k.canOpen && !k.missing.length && html`<button class="btn alt" data-do=
 
 const spent = (S, k) => html`<form class="temp" data-form="spent" style="margin-top:20px"><label class="field">What groceries cost<input name="dollars" inputmode="decimal" maxlength="8" required value="${k.money?.spent == null ? '' : k.money.spent / 100}" style="background:var(--card);color:inherit;border-color:var(--edge)"></label><button class="btn alt" style="width:auto">Save</button></form>`;
 
+const boxes = n => `${n} ${n === 1 ? 'box' : 'boxes'}`, plates = n => `${n} ${n === 1 ? 'plate' : 'plates'}`;
 function pack(S, k, tour) {
   const { menu: m, night: n } = k;
-  if (!m || m.status === 'off') return [html`${st('grocery-bag', { css: 'height:210px;margin-inline:auto' })}<h1>${m ? 'Not this month.' : 'Nothing to pack yet.'}</h1>`];
-  if (m.over) return [html`${st('pot', { r: -3, css: 'height:210px;margin-inline:auto' })}<h1>${m.sold ? 'That’s a wrap.' : 'No dinner went out.'}</h1><p>${m.sold ? `${m.sold} plates, ${n.day}.` : 'Everyone got their money back.'}</p>`, html`<a class="btn" href="/kitchen/earned">See what I earned</a>`];
-  if (!n.closed || !m.tonight) return [html`${st('grocery-bag', { r: 3, css: 'height:210px;margin-inline:auto' })}<h1>${m.sold} ${m.sold === 1 ? 'plate' : 'plates'}${n.closed ? '' : ' so far'}.</h1><p>${n.closed ? '' : `Orders close ${n.closeDay.split(',')[0]} night. `}You pack them ${n.day}.</p>`];
+  if (!m || m.status === 'off') return [html`${st(pic(k.cook), { css: 'height:210px;margin-inline:auto' })}<h1>${m ? 'Not this month.' : 'Nothing to pack yet.'}</h1>`];
+  if (m.over) return [html`${st('pot', { r: -3, css: 'height:210px;margin-inline:auto' })}<h1>${m.sold ? 'That’s a wrap.' : 'No dinner went out.'}</h1><p>${m.sold ? `${plates(m.sold)}, ${n.day}.` : 'Everyone got their money back.'}</p>`, html`<a class="btn" href="/kitchen/earned">See what I earned</a>`];
+  if (m.status !== 'on' && m.sold < m.min) return [html`${st(pic(k.cook), { css: 'height:210px;margin-inline:auto' })}<h1>${m.min - m.sold} more and you cook.</h1><p>${m.status === 'short' ? 'Choose what to do on the Sell tab.' : `${n.checkDay} is the day we count.`}</p>`];
+  if (!n.closed || !m.tonight) return [html`${st('grocery-bag', { r: 3, css: 'height:210px;margin-inline:auto' })}<h1>${plates(m.sold)}${n.closed ? '' : ' so far'}.</h1><p>${n.closed ? '' : `Orders close ${n.closeDay.split(',')[0]} night. `}You pack them ${n.day}.</p>`];
   const waiting = m.orders.filter(o => !o.packed), out = m.orders.filter(o => !o.gone);
-  return [html`${st(waiting.length ? 'grocery-bag' : 'bike', { r: -3, css: 'height:200px;margin-inline:auto' })}<h1 data-say>${!m.orders.length ? 'No bags tonight.' : waiting.length ? 'Pack the boxes.' : out.length ? 'Bags are ready.' : 'All handed over.'}</h1>${waiting.length > 0 && html`<p>${COPY.pack}</p>`}
-<div class="list">${m.orders.map(o => o.gone ? html`<div class="item"><i class="tick" role="img" aria-label="Handed over">✓</i><span>${who(o)}<br><span class="soft small">${o.way === 'bike' ? 'On the bike' : 'Picked up'}</span></span><b>${o.qty}</b>${o.way === 'pickup' && html`<button class="link" data-do="handed" data-line="${o.line}" data-undo="1" aria-label="Undo, ${who(o)}, ${o.qty}, not picked up">Undo</button>`}</div>`
-    : html`<div class="item"><label class="check" style="flex:1"><input type="checkbox" data-do="pack" data-line="${o.line}" ${o.packed && html`checked`}><span>${who(o)}<br><span class="soft small">${o.way === 'bike' ? 'Bike' : 'Pickup'}, ${o.slot}</span><span class="unseen">, ${o.qty} ${o.qty === 1 ? 'plate' : 'plates'}</span></span></label><b>${o.qty}</b>${o.packed && o.way === 'pickup' && html`<button class="link" data-do="handed" data-line="${o.line}" aria-label="Handed over to ${who(o)}, ${o.qty}">Handed over</button>`}</div>`)}</div>`,
+  return [html`${st(waiting.length ? 'grocery-bag' : 'bike', { r: -3, css: `height:${waiting.length ? 110 : 200}px;margin-inline:auto` })}<h1 data-say>${!m.orders.length ? 'Nothing to pack tonight.' : waiting.length ? `${boxes(waiting.reduce((a, o) => a + o.qty, 0))} to go.` : out.length ? 'Boxes are ready.' : 'All handed over.'}</h1>${waiting.length > 0 && html`<p>${COPY.pack}</p><p>${COPY.labels}</p>`}
+<div class="list">${m.orders.map(o => o.gone ? html`<div class="item"><i class="tick" role="img" aria-label="Handed over">✓</i><span>${who(o)}<br><span class="soft small">${o.way === 'bike' ? 'On the bike' : 'Picked up'}</span></span><b>${boxes(o.qty)}</b>${o.way === 'pickup' && html`<button class="link" data-do="handed" data-line="${o.line}" data-undo="1" aria-label="Undo, ${who(o)}, ${o.qty}, not picked up">Undo</button>`}</div>`
+    : html`<div class="item"><label class="check" style="flex:1"><input type="checkbox" data-do="pack" data-line="${o.line}" ${o.packed && html`checked`}><span>${who(o)}<br><span class="soft small">${o.way === 'bike' ? 'Bike' : 'Pickup'}, ${o.slot}</span></span><b>${boxes(o.qty)}</b></label>${o.packed && o.way === 'pickup' && html`<button class="do" data-do="handed" data-line="${o.line}" aria-label="Handed over to ${who(o)}, ${o.qty}">Handed over</button>`}</div>`)}</div>`,
     !out.length && !tour && html`<a class="btn" href="/kitchen/earned">See what I earned</a>`];
 }
 
@@ -102,7 +104,7 @@ export function tour(tab) {
   const got = sold * d.price * 100, fees = 1354, groceries = 10400;
   return {
     cook: { ...d, phone: '970-555-0199', price: d.price * 100, reg_number: 'SAMPLE-0000', class_on: '2027-02-11', applied: 1 }, missing: [], night: n, canOpen: false, links: {},
-    menu: { status: 'on', min: d.min, cap: d.cap, price: d.price * 100, sold, taken: sold, tonight: true, orders: [['Paige', 4], ['Sam', 2], ['June', 2]].map(([name, qty], id) => ({ id, name, qty, way: 'bike', slot: '6:00' })) },
+    menu: { status: 'on', min: d.min, cap: d.cap, price: d.price * 100, sold, taken: sold, tonight: true, orders: [['Ivy', 2], ['Meg', 4], ['Paige', 2], ['Ruth', 4], ['Hank', 1], ['June', 3], ['Lena', 3], ['Walt', 1], ['Gus', 1], ['Otis', 2], ['Sam', 1], ['Theo', 2]].map(([name, qty], id) => ({ id, name, qty, way: 'bike', slot: '6:00' })) },
     money: { got, back: 0, fees, spent: groceries, kept: got - fees - groceries, plates: sold, day: n.day, final: true },
   };
 }

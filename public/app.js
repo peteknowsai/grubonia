@@ -84,7 +84,7 @@ function typed() {
   const changed = all.filter(([, value, checked, was, wasChecked]) => value !== was || checked !== wasChecked);
   return () => { for (const [q, value, checked] of changed) { const e = $(q); if (e) { if (/radio|checkbox/.test(e.type)) e.checked = checked; else e.value = value; } } };
 }
-const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `${el.form?.dataset.form ? `[data-form="${el.form.dataset.form}"] ` : ''}[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.getAttribute('form') ? `[form="${el.getAttribute('form')}"]` : el.dataset?.do ? Object.entries(el.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
+const keyOf = el => el && el !== document.body ? el.id ? '#' + el.id : el.name ? `${el.form?.dataset.form ? `[data-form="${el.form.dataset.form}"] ` : ''}[name="${el.name}"]${el.type === 'radio' ? `[value="${el.value}"]` : ''}` : el.getAttribute('form') ? `[form="${el.getAttribute('form')}"]` : el.dataset?.do ? Object.entries(el.dataset).filter(([k]) => k !== 'undo').map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('') : el.getAttribute?.('href') ? `a[href="${CSS.escape(el.getAttribute('href'))}"]` : null : null;
 /** Draws the screen if it changed, keeping the keyboard where it was. */
 function draw() {
   if (!S.broken && (!S.town || (DATA[place().a] && !S.data))) return; // still loading
@@ -175,15 +175,15 @@ async function act(job, form = '') {
 /** For lists people tap down quickly: each tap waits its turn, so none is dropped while the last one saves. */
 let turn = Promise.resolve(), waiting = 0;
 function inTurn(job) {
-  const who = S.town?.me?.id, behind = waiting++ > 0;
+  const who = S.town?.me?.id, at = location.pathname, behind = waiting++ > 0;
   turn = turn.catch(() => {}).then(async () => {
     try {
       // Signed out, or someone else signed in, since the tap: it isn't theirs to finish.
       if (place().a === 'sign-in' || S.town?.me?.id !== who) return;
       const words = behind ? S.oops : '';
       await act(job);
-      // An earlier tap that didn't save still says so.
-      if (words && !S.oops && place().a !== 'sign-in') notice(words);
+      // An earlier tap that didn't save still says so, on the screen it was for.
+      if (words && !S.oops && location.pathname === at && S.town?.me?.id === who) notice(words);
     } finally { waiting--; }
   });
 }
@@ -259,7 +259,7 @@ const DO = {
   take: () => act(() => ask('ride/take', {})),
   got: d => inTurn(() => ask('ride/got', { cook: d.cook })),
   done: d => inTurn(() => ask('ride/done', { order: +d.order, undo: !!d.undo })),
-  missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && inTurn(() => ask('ride/missed', { order: +d.order })),
+  missed: d => confirm(`Give ${d.name} the money back for ${d.what}?`) && inTurn(() => ask('ride/missed', { order: +d.order, what: d.what })),
   print: () => print(),
   clock: () => act(() => ask('desk/clock', { to: 'next' })),
   scene: d => act(async () => { await ask('desk/start', { scene: d.scene }); S.cart = freshCart(); saveCart(); }),

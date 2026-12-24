@@ -59,7 +59,7 @@ footer{padding:20px 0 120px;font-size:14px;font-weight:400;color:var(--soft)}
 .do{flex:none;border:2px solid var(--edge);border-radius:6px;padding:8px 14px;font-size:15px}.do:disabled{border-color:transparent;color:var(--soft)}.two{display:grid;gap:8px;flex:none;width:132px}
 .alert,.alert .btn{--focus:var(--deep)}
 ::selection{background:var(--sun);color:var(--deep)}
-input,textarea{caret-color:var(--brick);accent-color:var(--brick)}
+input,textarea{caret-color:var(--brick);accent-color:var(--go)}
 :disabled{cursor:not-allowed}.btn:disabled{opacity:.55}.step button:disabled{opacity:.4}
 .link{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-underline-offset:4px;text-decoration:underline;width:auto}
 .tick{color:var(--go);font-weight:800;flex:none;font-style:normal}
@@ -77,7 +77,7 @@ input,textarea{caret-color:var(--brick);accent-color:var(--brick)}
 legend{padding:0}
 .post{background:var(--card);border-radius:6px;padding:16px 18px}.post p{margin:6px 0 4px;font-weight:400}
 .temp{display:flex;gap:10px;align-items:end;margin-top:4px}.temp label{flex:1}.temp input{background:var(--cream);color:var(--deep);border-color:var(--deep)}
-.list .item{cursor:pointer}.list input{width:24px;height:24px;flex:none;margin:0}.list b{white-space:nowrap}
+.list .item{cursor:pointer}.list input{width:24px;height:24px;flex:none;margin:0}.list b{white-space:nowrap}.list .tick{width:24px;text-align:center}.list button{min-width:44px}.list span{min-width:0;overflow-wrap:anywhere}
 .sheet{display:grid;grid-template-columns:1fr 1fr;gap:12px;max-width:760px;margin:auto;padding:12px 18px 140px}.label{overflow-wrap:anywhere}.sheet .label{break-inside:avoid;font-size:12px}
 .row b,.row .tot{flex:none}.link:disabled{color:var(--soft);text-decoration:none}
 .desk{max-width:1080px;margin:auto;padding:6px 18px 80px}.desk table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}.desk :is(td,th){text-align:right;padding:8px 6px;border-bottom:1px solid var(--line)}.desk :is(td,th):first-child{text-align:left}.desk .scroll{overflow-x:auto}

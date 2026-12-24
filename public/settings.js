@@ -58,7 +58,7 @@ export const COPY = {
     lead: 'Want to be one? You’d be a charter member.',
     do: [['dish-pupusas', 'Pick your one dish'], ['thermometer', 'Take the food safety class, $50'], ['certificate', 'Register with Colorado'], ['pot', 'Cook one night']],
     getTitle: 'What you get',
-    get: [['coin-purse', 'Sold before you shop'], ['flyer', 'Your own page and posts'], ['certificate', 'Your papers, one at a time'], ['bike', 'A rider to deliver it']],
+    get: [['coin-purse', 'Sold before you shop'], ['certificate', 'Your papers, one at a time'], ['flyer', 'Your own page and posts'], ['bike', 'A rider to deliver it']],
     money: 'Every dollar but the card fee is yours.',
     button: 'Start with my dish',
   },
@@ -73,7 +73,8 @@ export const COPY = {
     text: 'Every cook has taken a food safety course and is registered with Colorado. The state doesn’t inspect home kitchens, so each box tells you what’s in it, who made it and where to look them up.',
   },
   footer: 'Made in home kitchens. You pay each cook directly. Sample cooks and pretend money.',
-  pack: 'Hot food 135°F or hotter, cold food 41°F or colder. Your rider brings the labels. Stick one on each box.',
+  pack: 'Keep hot food at 135°F or hotter, and cold food at 41°F or colder.',
+  labels: 'Your rider brings the labels. Stick one on each box.',
   // Ready-written posts. {dish} {price} {day} {short} {left} {need} {site} are filled in.
   posts: {
     selling: [
