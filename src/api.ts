@@ -67,8 +67,9 @@ export function guardFrom(t: Town, from: string) {
   limit(t, 'from ' + homeOf(from), 60);
 }
 export function limit(t: Town, k: string, most: number, minutes = 10) {
-  const { n } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n', k, Date.now() + minutes * 60_000)!;
+  const { n, until } = t.one('INSERT INTO tries VALUES(?,1,?) ON CONFLICT(k) DO UPDATE SET n=n+1 RETURNING n, until', k, Date.now() + minutes * 60_000)!;
   if (n > most) throw new Oops(`Too many tries. Wait ${minutes === 60 ? 'an hour' : 'ten minutes'}.`, 429);
+  return until as number;
 }
 
 // ---- What each person sees ----

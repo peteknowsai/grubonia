@@ -40,10 +40,10 @@ export async function sendCode(t: Town, body: Row, from: string, url: URL) {
   guardFrom(t, from);
   // Everyone's codes together, so nobody can use us to flood strangers. Counted before anything's awaited, and given back if none was made.
   // shortcut: a busy hour hits it too, raise it when Paonia does
-  limit(t, 'codes', 60, 60);
+  const hour = limit(t, 'codes', 60, 60);
   const code = sixDigits(); let wait = -1;
   try { wait = await convex<number>(t, 'issue', { email, codeHash: await hashCode(t, email, code) }); }
-  finally { if (wait) t.all("UPDATE tries SET n=n-1 WHERE k='codes'"); }
+  finally { if (wait) t.all("UPDATE tries SET n=n-1 WHERE k='codes' AND until=?", hour); }
   if (wait) throw new Oops(wait > 60 ? `That’s a lot of codes. Try again in ${Math.ceil(wait / 60)} minutes.` : `We just sent one. You can ask again in ${wait} seconds.`, 429);
   if (practice) return { practice: code };
   const sent = await fetch('https://api.resend.com/emails', {
